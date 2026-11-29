@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useMsal, useIsAuthenticated } from '@azure/msal-react';
 import { InteractionStatus } from '@azure/msal-browser';
 import { isAzureConfigured, loginRequest } from './authConfig';
-import { storeAuth, setAccessTokenGetter } from '../api/authBridge';
+import { storeAuth, setAccessTokenGetter, getActAs, setActAs } from '../api/authBridge';
+import { actAsApi } from '../api/actAs';
 import { employeesApi } from '../api/employees';
 import { ApiError } from '../api/httpClient';
 import { Icon } from '../components/ui/Icon';
@@ -98,8 +99,16 @@ function AzureGate({ children }: { children: ReactNode }) {
 
     (async () => {
       try {
-        const me = await employeesApi.getMe();
+        // ACT AS (testing): always store the person really signed in; a tab
+        // that is acting as someone is checked with the server, and dropped
+        // back to the real person if acting isn't allowed (any more).
+        const me = await employeesApi.getRealMe();
         if (cancelled) return;
+        if (getActAs()) {
+          const status = await actAsApi.status().catch(() => null);
+          if (cancelled) return;
+          if (!status || status.actingAs?.toUpperCase() !== getActAs()?.toUpperCase()) setActAs(null);
+        }
         storeAuth({
           token: '', // unused for real requests - the accessTokenGetter above is what httpClient actually calls
           expiresAtUtc: new Date(Date.now() + 60 * 60 * 1000).toISOString(),

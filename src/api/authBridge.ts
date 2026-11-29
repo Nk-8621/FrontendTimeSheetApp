@@ -46,11 +46,34 @@ export function setAccessTokenGetter(getter: (() => Promise<string | null>) | nu
   accessTokenGetter = getter;
 }
 
-/** Builds the Authorization header for the next request. */
-export async function getAuthHeaders(): Promise<Record<string, string>> {
+// ---- ACT AS (testing, Nov 2026) ----
+// An admin can use the app as another employee in one browser tab (kept in
+// sessionStorage, so two tabs can be two people). Every request then carries
+// X-Act-As-Employee; the backend honours it only for an ADMIN and only while
+// the server setting Testing:ActAsEnabled is on, and logs the real person.
+const ACT_AS_KEY = 'meridian_act_as';
+export const ACT_AS_HEADER = 'X-Act-As-Employee';
+
+export function getActAs(): string | null {
+  try { return sessionStorage.getItem(ACT_AS_KEY); } catch { return null; }
+}
+
+export function setActAs(employeeCode: string | null) {
+  try {
+    if (employeeCode) sessionStorage.setItem(ACT_AS_KEY, employeeCode);
+    else sessionStorage.removeItem(ACT_AS_KEY);
+  } catch { /* storage unavailable - acting simply stays off */ }
+}
+
+/** Builds the Authorization header for the next request (plus the Act as
+ * header while acting, unless `asSelf` asks for the signed-in person). */
+export async function getAuthHeaders(asSelf = false): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
   if (accessTokenGetter) {
     const token = await accessTokenGetter();
-    if (token) return { Authorization: `Bearer ${token}` };
+    if (token) headers.Authorization = `Bearer ${token}`;
   }
-  return {};
-}
+  const actAs = asSelf ? null : getActAs();
+  if (actAs && headers.Authorization) headers[ACT_AS_HEADER] = actAs;
+  return headers;
+}

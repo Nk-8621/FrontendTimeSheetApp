@@ -12,8 +12,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const authHeaders = await getAuthHeaders();
+async function request<T>(path: string, init: RequestInit = {}, asSelf = false): Promise<T> {
+  const authHeaders = await getAuthHeaders(asSelf);
 
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
@@ -42,6 +42,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const http = {
   get: <T>(path: string) => request<T>(path, { method: 'GET' }),
+  /** ACT AS (testing): GET as the signed-in person even while acting as someone. */
+  getAsSelf: <T>(path: string) => request<T>(path, { method: 'GET' }, true),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
   put: <T>(path: string, body?: unknown) =>

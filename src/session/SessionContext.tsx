@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useMsal } from '@azure/msal-react';
-import { getStoredAuth, clearStoredAuth, setAccessTokenGetter } from '../api/authBridge';
+import { getStoredAuth, clearStoredAuth, setAccessTokenGetter, getActAs, setActAs } from '../api/authBridge';
 import { useAccessProfile, useEmployee } from '../hooks/api/useEmployees';
 
 const FALLBACK_NAV = ['notif']; // shown only while the access profile is still loading
@@ -20,7 +20,8 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   // By the time this mounts, LoginGate has already confirmed a real login
   // happened and stored the resulting session — see auth/LoginGate.tsx.
-  const [employeeCode] = useState(() => getStoredAuth()?.employeeCode ?? '');
+  // ACT AS (testing): while this tab acts as someone, the whole app is theirs.
+  const [employeeCode] = useState(() => getActAs() ?? getStoredAuth()?.employeeCode ?? '');
   const { instance } = useMsal();
 
   const { data: access, isLoading } = useAccessProfile(employeeCode);
@@ -28,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const roleLabel = employee ? `${employee.fullName} — ${employee.designation}` : employeeCode;
 
   function logout() {
+    setActAs(null);
     clearStoredAuth();
     setAccessTokenGetter(null);
     // Ends the Microsoft/Entra session too (not just this app's local
@@ -52,4 +54,4 @@ export function useSession() {
   const ctx = useContext(SessionContext);
   if (!ctx) throw new Error('useSession must be used within a SessionProvider');
   return ctx;
-}
+}

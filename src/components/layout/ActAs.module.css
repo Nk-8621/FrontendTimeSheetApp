@@ -1,0 +1,100 @@
+/* ACT AS (testing, Nov 2026) - see ActAs.tsx. */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  background: #FFF4D6;
+  color: #6B4A00;
+  border-bottom: 1px solid #F2D27A;
+  font-size: var(--fs-sm);
+  flex: none;
+}
+.banner svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.banner span {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-theme='dark'] .banner {
+  background: rgba(245, 180, 40, 0.14);
+  color: #F5C860;
+  border-color: rgba(245, 180, 40, 0.3);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 16px 16px;
+  background: var(--overlay, rgba(21, 26, 33, 0.45));
+}
+.box {
+  width: 480px;
+  max-width: 100%;
+  max-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--paper);
+  border-radius: var(--rLg, 10px);
+  box-shadow: var(--sh3);
+}
+.head h2 {
+  margin: 0 0 4px;
+  font-size: var(--fs-lg, 16px);
+}
+.head p {
+  margin: 0;
+  color: var(--slate);
+  font-size: var(--fs-sm);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  min-height: 120px;
+}
+.list li + li {
+  border-top: 1px solid var(--rule);
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pick span {
+  color: var(--slate);
+  font-size: var(--fs-sm);
+}
+.pick:hover,
+.pick:focus-visible {
+  background: var(--paperAlt, var(--canvas));
+  outline: none;
+}
+.empty {
+  padding: 14px 12px;
+  color: var(--slate);
+}
+.foot {
+  display: flex;
+  justify-content: flex-end;
+}

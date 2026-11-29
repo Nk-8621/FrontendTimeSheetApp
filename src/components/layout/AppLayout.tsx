@@ -4,9 +4,12 @@ import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { useSession } from '../../session/SessionContext';
 import { useUI } from '../ui/UIProvider';
+import { ActAsBanner } from './ActAs';
+import { useEmployee } from '../../hooks/api/useEmployees';
 
 export function AppLayout() {
   const { employeeCode } = useSession();
+  const { data: actingEmployee } = useEmployee(employeeCode); // ACT AS (testing): name for the banner
   const { closeDrawer } = useUI();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -63,6 +66,7 @@ export function AppLayout() {
           when the viewing identity changes, so no page can ever show a
           previous identity's stale data — regardless of route/cache timing. */}
       <div className="main-column" key={employeeCode}>
+        <ActAsBanner name={actingEmployee?.fullName} />
         <Outlet />
       </div>
     </div>

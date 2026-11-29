@@ -8,6 +8,7 @@ import { useNotifications } from '../../hooks/api/useNotifications';
 import { applyAccent, applyTheme, getAccent, getTheme, type Accent, type Theme } from '../../lib/theme';
 import { Icon } from '../ui/Icon';
 import { Avatar } from '../ui/Avatar';
+import { ActAsDialog, ActAsMenuItem } from './ActAs';
 import styles from './TopBar.module.css';
 
 type SubMenu = 'display' | 'color' | null;
@@ -35,6 +36,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
   const [sub, setSub] = useState<SubMenu>(null);
   const [theme, setTheme] = useState<Theme>(getTheme);
   const [accent, setAccent] = useState<Accent>(getAccent);
+  const [actAsOpen, setActAsOpen] = useState(false); // ACT AS (testing)
   const whoRef = useRef<HTMLDivElement>(null);
 
   const currentKey = Object.keys(NAV_GROUPS).find((key) => (key === 'ts' ? pathname === '/' : pathname.startsWith(pathFor(key))));
@@ -188,6 +190,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
               )}
 
               <div className={styles.sep} />
+              <ActAsMenuItem itemClass={styles.item} onOpen={() => { setMenuOpen(false); setActAsOpen(true); }} />
               <button type="button" role="menuitem" className={`${styles.item} ${styles.danger}`} onClick={logout}>
                 <Icon name="logout" />
                 <span>Logout</span>
@@ -196,6 +199,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
           </div>
         )}
       </div>
+      {actAsOpen && <ActAsDialog onClose={() => setActAsOpen(false)} />}
     </header>
   );
 }

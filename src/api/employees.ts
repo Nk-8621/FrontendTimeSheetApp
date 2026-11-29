@@ -4,6 +4,8 @@ import type { AccessProfileDto, EmployeeDto, EmployeeProjectAllocationDto, Emplo
 export const employeesApi = {
   getAll: () => http.get<EmployeeDto[]>('/api/employees'),
   getMe: () => http.get<EmployeeDto>('/api/employees/me'),
+  /** ACT AS (testing): the person really signed in, even while acting. */
+  getRealMe: () => http.getAsSelf<EmployeeDto>('/api/employees/me'),
   getByCode: (code: string) => http.get<EmployeeDto>(`/api/employees/${code}`),
   getManager: (code: string) => http.get<EmployeeDto>(`/api/employees/${code}/manager`),
   getDirectReports: (code: string) => http.get<EmployeeDto[]>(`/api/employees/${code}/direct-reports`),
