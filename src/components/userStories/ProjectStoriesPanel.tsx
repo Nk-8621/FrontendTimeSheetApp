@@ -131,20 +131,21 @@ export function ProjectStoriesPanel() {
     });
   }
 
-  async function toggleActive(storyName: ProjectStoryNameDto) {
-    if (storyName.isActive) {
-      const ok = await confirm({
-        title: 'Close story name?',
-        message: `"${storyName.name}" will no longer be offered to your team. Stories already made from it stay as they are.`,
-        confirmLabel: 'Close',
-        danger: true,
-      });
-      if (!ok) return;
-    }
+  // CLOSE = REMOVE FROM THE LIST (Nov 2026): a closed story name is no longer
+  // shown here or offered to the team. Stories already made from it keep the
+  // name (it is saved on each story), so their task lines are unchanged.
+  async function closeName(storyName: ProjectStoryNameDto) {
+    const ok = await confirm({
+      title: 'Close story name?',
+      message: `"${storyName.name}" will be removed from this list and no longer offered to your team. Stories and tasks already made from it stay as they are.`,
+      confirmLabel: 'Close',
+      danger: true,
+    });
+    if (!ok) return;
     updateName.mutate(
-      { id: storyName.id, body: { isActive: !storyName.isActive } },
+      { id: storyName.id, body: { isActive: false } },
       {
-        onSuccess: () => toast(storyName.isActive ? 'Story name closed' : 'Story name reopened', 'ok'),
+        onSuccess: () => toast('Story name closed', 'ok'),
         onError: (err) => toast(err instanceof ApiError ? err.message : 'Could not update the story name', 'bad'),
       },
     );
@@ -176,21 +177,19 @@ export function ProjectStoriesPanel() {
               <button className={`${controls.btn} ${controls.sm}`} onClick={() => openAdd(project)}>Add Story Name</button>
             </div>
 
-            {project.storyNames.length === 0 ? (
+            {project.storyNames.filter((n) => n.isActive).length === 0 ? (
               <div className={styles.noNames}>No story names yet.</div>
             ) : (
               <ul className={styles.names}>
-                {project.storyNames.map((n) => (
-                  <li key={n.id} className={n.isActive ? undefined : styles.closed}>
+                {project.storyNames.filter((n) => n.isActive).map((n) => (
+                  <li key={n.id}>
                     <span className={styles.nameText}>{n.name}</span>
                     <span className={styles.meta}>
                       Used by {n.usedByEmployees} {n.usedByEmployees === 1 ? 'employee' : 'employees'}
                     </span>
-                    {n.isActive && (
-                      <EditButton label={`Rename story name ${n.name}`} onClick={() => openRename(project, n)} />
-                    )}
-                    <button className={`${controls.btn} ${controls.sm}`} onClick={() => toggleActive(n)}>
-                      {n.isActive ? 'Close' : 'Reopen'}
+                    <EditButton label={`Rename story name ${n.name}`} onClick={() => openRename(project, n)} />
+                    <button className={`${controls.btn} ${controls.sm}`} onClick={() => closeName(n)}>
+                      Close
                     </button>
                   </li>
                 ))}
