@@ -222,3 +222,18 @@
   height: var(--icon-sm);
   flex: none;
 }
+
+/* APPLE-STYLE GLASS (Dec 2026): frosted buttons and fields with a bright edge. */
+:global(:root[data-theme='glass']) .btn:not(.pri),
+:global(:root[data-theme='glass']) .select,
+:global(:root[data-theme='glass']) .textInput,
+:global(:root[data-theme='glass']) .textarea {
+  border-color: rgba(255, 255, 255, 0.8);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+:global(:root[data-theme='glass']) .select:focus,
+:global(:root[data-theme='glass']) .textInput:focus,
+:global(:root[data-theme='glass']) .textarea:focus {
+  background: rgba(255, 255, 255, 0.85);
+}

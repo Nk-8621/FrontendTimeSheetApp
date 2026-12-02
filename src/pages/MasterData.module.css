@@ -170,3 +170,13 @@
 .stActive.stOn { background: var(--verdTint); border-color: var(--verd); }
 .stDeactivated { color: var(--clay); border: 1px solid var(--clayLine); }
 .stDeactivated.stOn { background: var(--clayTint); border-color: var(--clay); }
+
+/* APPLE-STYLE GLASS (Dec 2026): segmented tabs - frosted track, bright selected tab. */
+:global(:root[data-theme='glass']) .tabs {
+  background: rgba(255, 255, 255, 0.35);
+  border-color: var(--glassEdge);
+}
+:global(:root[data-theme='glass']) .tabs > button.on {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 3px rgba(20, 40, 60, 0.12);
+}

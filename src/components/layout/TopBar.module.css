@@ -308,3 +308,16 @@
     display: inline;
   }
 }
+
+/* APPLE-STYLE GLASS (Dec 2026): frosted profile menu and header buttons. */
+:global(:root[data-theme='glass']) .menu {
+  background: rgba(255, 255, 255, 0.80);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid var(--glassEdge);
+}
+:global(:root[data-theme='glass']) .iconBtn {
+  border-color: var(--glassEdge);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}

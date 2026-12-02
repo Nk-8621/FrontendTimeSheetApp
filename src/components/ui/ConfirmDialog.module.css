@@ -96,3 +96,18 @@
   background: var(--claySolidHover);
   border-color: var(--claySolidHover);
 }
+
+/* APPLE-STYLE GLASS (Dec 2026): frosted confirmation box. */
+:global(:root[data-theme='glass']) .overlay {
+  background: rgba(20, 40, 60, 0.22);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+:global(:root[data-theme='glass']) .box {
+  background: rgba(255, 255, 255, 0.80);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid var(--glassEdge);
+  border-radius: 20px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 30px 80px rgba(20, 60, 90, 0.25);
+}

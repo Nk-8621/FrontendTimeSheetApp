@@ -378,6 +378,15 @@
   --ruleStrong: rgba(20, 40, 60, 0.14);
   --rLg: 16px;
   --rXl: 24px;
+  --rBtn: 10px;
+  /* Every surface (inputs, buttons, tabs, panels, rows) is frosted glass. */
+  --paper: rgba(255, 255, 255, 0.62);
+  --overlay: rgba(20, 40, 60, 0.22);
+  --shBtn: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 1px 2px rgba(20, 40, 60, 0.06);
+  /* Primary buttons in the theme colour, like Apple's accent buttons. */
+  --btnPri: var(--oxideHover);
+  --btnPriHover: var(--oxide);
+  --btnPriInk: #FFFFFF;
 
   --railActive: rgba(255, 255, 255, 0.75);
   --railHover: rgba(255, 255, 255, 0.45);
