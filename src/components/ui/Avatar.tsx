@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useProfilePhoto } from '../../hooks/api/useProfilePhoto';
 
 interface AvatarProps {
   employeeCode: string;
@@ -8,17 +7,12 @@ interface AvatarProps {
   className?: string;
 }
 
-/** Circular profile picture. PROFILE PHOTOS (Dec 2026): shows the photo the
- * person uploaded (stored by the backend outside the app); if there is none,
- * the older /avatars/<employeeCode>.jpg file (public/avatars); otherwise the
- * employee's initials. */
+/** Circular profile picture. Looks for /avatars/<employeeCode>.jpg (files in
+ * public/avatars); falls back to the employee's initials when there is no
+ * photo for them. */
 export function Avatar({ employeeCode, initials, name, className }: AvatarProps) {
-  const uploaded = useProfilePhoto(employeeCode || undefined);
   const [failed, setFailed] = useState<string | null>(null);
-  const fallback = employeeCode ? `/avatars/${encodeURIComponent(employeeCode)}.jpg` : '';
-  // Wait for the uploaded-photo check before trying the old file, so the
-  // picture doesn't flash from one photo to another.
-  const src = uploaded.data ?? (uploaded.isLoading ? '' : fallback);
+  const src = employeeCode ? `/avatars/${encodeURIComponent(employeeCode)}.jpg` : '';
   const showPhoto = src && failed !== src;
 
   return (

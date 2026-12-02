@@ -8,8 +8,6 @@ import { useNotifications } from '../../hooks/api/useNotifications';
 import { applyAccent, applyTheme, getAccent, getTheme, type Accent, type Theme } from '../../lib/theme';
 import { Icon } from '../ui/Icon';
 import { Avatar } from '../ui/Avatar';
-import { useUI } from '../ui/UIProvider';
-import { ProfilePhotoEditor } from '../profile/ProfilePhotoEditor';
 import styles from './TopBar.module.css';
 
 type SubMenu = 'display' | 'color' | null;
@@ -34,7 +32,6 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
   const unread = notifications?.filter((n) => !n.isBroadcast && !n.readAt).length ?? 0;
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const { openDrawer, closeDrawer } = useUI();
   const [sub, setSub] = useState<SubMenu>(null);
   const [theme, setTheme] = useState<Theme>(getTheme);
   const [accent, setAccent] = useState<Accent>(getAccent);
@@ -193,30 +190,6 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
                 </div>
               )}
 
-              {/* PROFILE PHOTOS (Dec 2026): change or remove your own photo. */}
-              <button
-                type="button"
-                role="menuitem"
-                className={styles.item}
-                onClick={() => {
-                  setMenuOpen(false);
-                  openDrawer({
-                    title: 'Profile photo',
-                    size: 'centerSmall',
-                    body: (
-                      <ProfilePhotoEditor
-                        employeeCode={employeeCode}
-                        fullName={employee?.fullName ?? employeeCode}
-                        initials={initials}
-                        onClose={closeDrawer}
-                      />
-                    ),
-                  });
-                }}
-              >
-                <Icon name="camera" />
-                <span>Profile photo</span>
-              </button>
               <div className={styles.sep} />
               <button type="button" role="menuitem" className={`${styles.item} ${styles.danger}`} onClick={logout}>
                 <Icon name="logout" />
