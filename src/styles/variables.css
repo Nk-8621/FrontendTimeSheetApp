@@ -217,20 +217,22 @@
   --actOkTint: rgba(74, 222, 128, 0.14);
   color-scheme: dark;
 
-  --canvas: #0F0F12;
-  --paper: #17171B;
-  --paperAlt: #1B1B20;
-  --raised: #1E1E24;
-  --hover: #222229;
+  /* NAVY DARK (Dec 2026): deep navy instead of near-black, with lighter
+     navy panels so the layers stay visible. */
+  --canvas: #0B1628;
+  --paper: #0F1F35;
+  --paperAlt: #132540;
+  --raised: #162A46;
+  --hover: #1A3150;
   --overlay: rgba(0, 0, 0, 0.6);
 
-  --ink: #F4F4F5;
-  --ink2: #D4D4D8;
-  --slate: #A1A1AA;
-  --slate2: #74747E;
+  --ink: #E8EEF6;
+  --ink2: #C9D5E4;
+  --slate: #9FB0C7;
+  --slate2: #6F86A6;
 
-  --rule: #2E2E37;
-  --ruleStrong: #3E3E48;
+  --rule: #1E3350;
+  --ruleStrong: #2A4466;
 
   --oxide: #8B70FF;
   --oxideHover: #7A5CFF;
@@ -244,12 +246,12 @@
   --btnPriHover: #FFFFFF;
   --btnPriInk: #18181B;
 
-  --railActive: #212128;
-  --railHover: #1A1A20;
-  --railInk: #B4B4BC;
+  --railActive: #16304F;
+  --railHover: #12263F;
+  --railInk: #B7C6DA;
   --railInkOn: #FFFFFF;
-  --railLine: #222228;
-  --railLabel: #6E6E78;
+  --railLine: #1A2D47;
+  --railLabel: #6F86A6;
 
   --amber: #FDB022;
   --amberTint: rgba(253, 176, 34, 0.12);
@@ -290,14 +292,14 @@
   --leaveHalfB: rgba(249, 112, 102, 0.03);
   --holidayA: rgba(253, 176, 34, 0.18);
   --holidayB: rgba(253, 176, 34, 0.08);
-  --woffA: rgba(255, 255, 255, 0.06);
-  --woffB: rgba(255, 255, 255, 0.02);
+  --woffA: rgba(255, 255, 255, 0.05);
+  --woffB: rgba(255, 255, 255, 0.015);
   --heat3: rgba(139, 112, 255, 0.45);
   --heat2: rgba(139, 112, 255, 0.20);
   --heat1: rgba(253, 176, 34, 0.16);
-  --heat0: #1E1E24;
+  --heat0: #162A46;
 
-  --sh1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --sh1: 0 1px 2px rgba(0, 0, 0, 0.35);
   --sh2: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
   --sh3: 0 24px 64px rgba(0, 0, 0, 0.6);
   --shHover: 0 6px 16px rgba(0, 0, 0, 0.35);
@@ -305,6 +307,10 @@
 }
 
 :root[data-theme='dark'][data-accent='teal'] {
+  /* NAVY DARK (Dec 2026): teal primary buttons with dark text. */
+  --btnPri: #2EC4D1;
+  --btnPriHover: #5FD3DD;
+  --btnPriInk: #06202A;
   --oxide: #2EC4D1;
   --oxideHover: #1FA9B5;
   --oxideTint: rgba(46, 196, 209, 0.14);
