@@ -66,3 +66,11 @@
     font-size: var(--fs-sm);
   }
 }
+
+/* TIGHTER SPACING (Dec 2026): less empty space above and below the page
+   title on normal desktop screens. Spacing only. */
+@media (min-width: 961px) and (min-height: 821px) {
+  .head {
+    padding: 14px 28px 12px;
+  }
+}
