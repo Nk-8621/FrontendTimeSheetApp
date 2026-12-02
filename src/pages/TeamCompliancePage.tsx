@@ -15,6 +15,10 @@ import { Icon } from '../components/ui/Icon';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './TeamCompliance.module.css';
 import { billableSplitLabel } from '../lib/billableSplit';
+import { WEEK_STATUS_LABELS } from '../types/meridian';
+
+/** STATUS FILTER (Dec 2026): the statuses offered in the filter, in week order. */
+const STATUS_FILTER_OPTIONS = ['NotStarted', 'Draft', 'PendingL1', 'PendingL2', 'Rejected', 'Approved'];
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const COLUMN_COUNT = 13; // Resource, Department, 7 days, Logged, Cap., Billable split, Status
@@ -139,6 +143,7 @@ export function TeamCompliancePage() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(toISO(new Date())));
   const { data: rows, isError } = useTeamCompliance(weekStart);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState(''); // '' = all statuses
   const today = toISO(new Date());
 
   const shiftWeek = (direction: -1 | 1) => setWeekStart((w) => addDays(w, direction * 7));
@@ -148,10 +153,13 @@ export function TeamCompliancePage() {
   // SEARCH (Nov 2026): filters only the table below. The KPI cards and the
   // CSV download stay on the whole team.
   const searchText = search.trim().toLowerCase();
+  // STATUS FILTER (Dec 2026): same idea - filters only the table.
   const visibleRows = (rows ?? []).filter((r) =>
-    !searchText ||
+    (!statusFilter || r.status === statusFilter) &&
+    (!searchText ||
     [r.fullName, r.employeeCode, r.designation, r.departmentName]
-      .some((v) => v?.toLowerCase().includes(searchText)));
+      .some((v) => v?.toLowerCase().includes(searchText))));
+  const statusCount = (status: string) => rows?.filter((r) => r.status === status).length ?? 0;
 
   const totalHours = rows?.reduce((sum, r) => sum + r.totalHours, 0) ?? 0;
   const totalCapacity = rows?.reduce((sum, r) => sum + r.capacityHours, 0) ?? 0;
@@ -253,7 +261,24 @@ export function TeamCompliancePage() {
                     <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Logged</th>
                     <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Cap.</th>
                     <th style={{ width: 112, textAlign: 'left', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Billable split</th>
-                    <th style={{ textAlign: 'left', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Status</th>
+                    <th style={{ textAlign: 'left', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>
+                      {/* STATUS FILTER (Dec 2026): right beside the Status heading. */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        Status
+                        <select
+                          className={styles.statusFilter}
+                          value={statusFilter}
+                          onChange={(e) => setStatusFilter(e.target.value)}
+                          aria-label="Filter by status"
+                          title="Filter by status"
+                        >
+                          <option value="">All ({rows.length})</option>
+                          {STATUS_FILTER_OPTIONS.map((status) => (
+                            <option key={status} value={status}>{WEEK_STATUS_LABELS[status].label} ({statusCount(status)})</option>
+                          ))}
+                        </select>
+                      </div>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -261,7 +286,9 @@ export function TeamCompliancePage() {
                     <tr><td colSpan={COLUMN_COUNT}><div className={queueStyles.empty}>No direct reports found.</div></td></tr>
                   ) : (
                     visibleRows.length === 0 ? (
-                      <tr><td colSpan={COLUMN_COUNT}><div className={queueStyles.empty}>No team members match "{search.trim()}".</div></td></tr>
+                      <tr><td colSpan={COLUMN_COUNT}><div className={queueStyles.empty}>
+                        No team members match{statusFilter ? ` the status "${WEEK_STATUS_LABELS[statusFilter].label}"` : ''}{statusFilter && searchText ? ' and' : ''}{searchText ? ` "${search.trim()}"` : ''}.
+                      </div></td></tr>
                     ) : (
                       visibleRows.map((row) => (
                         <TeamComplianceRow key={row.employeeCode} row={row} weekStart={weekStart} />

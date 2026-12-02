@@ -100,3 +100,18 @@
 
 /* W-OFF is 5 letters - a smaller font keeps it inside the day box. */
 .hc.wo { font-size: var(--fs-2xs); letter-spacing: 0; }
+
+/* STATUS FILTER (Dec 2026): small dropdown beside the Status heading. */
+.statusFilter {
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink2);
+  background: var(--paper, #fff);
+  border: 1px solid var(--ruleStrong, #d0d5dd);
+  border-radius: 6px;
+  padding: 3px 6px;
+  max-width: 170px;
+  cursor: pointer;
+}
+.statusFilter:focus { outline: 2px solid var(--link); outline-offset: 1px; }
