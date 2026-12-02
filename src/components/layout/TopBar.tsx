@@ -162,6 +162,8 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
                 </div>
               )}
 
+              {/* GLASS IS TEAL ONLY (Nov 2026): no colour choice while Glass is on. */}
+              {theme !== 'glass' && (
               <button
                 type="button"
                 role="menuitem"
@@ -173,7 +175,8 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
                 <span>Theme color</span>
                 <Icon name="chevronRight" className={styles.chev} />
               </button>
-              {sub === 'color' && (
+              )}
+              {theme !== 'glass' && sub === 'color' && (
                 <div className={styles.subList}>
                   {ACCENTS.map((a) => (
                     <button key={a.key} type="button" role="menuitemradio" aria-checked={accent === a.key} className={styles.subItem} onClick={() => pickAccent(a.key)}>

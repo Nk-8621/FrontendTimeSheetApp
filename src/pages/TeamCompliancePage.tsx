@@ -14,6 +14,7 @@ import queueStyles from '../components/approvals/ApprovalQueue.module.css';
 import { Icon } from '../components/ui/Icon';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './TeamCompliance.module.css';
+import { billableSplitLabel } from '../lib/billableSplit';
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const COLUMN_COUNT = 13; // Resource, Department, 7 days, Logged, Cap., Billable split, Status
@@ -115,7 +116,7 @@ function TeamComplianceRow({ row, weekStart }: TeamComplianceRowProps) {
                 <i style={{ width: `${pctPartial}%`, background: 'var(--partial)', display: 'block', height: '100%' }} />
                 <i style={{ width: `${pctNon}%`, background: 'var(--nonbill)', display: 'block', height: '100%' }} />
               </div>
-              <div className="num" style={{ fontSize: 'var(--fs-2xs)', color: 'var(--slate)', marginTop: 2 }}>{pctBill}% billable · {pctPartial}% partial</div>
+              <div className="num" style={{ fontSize: 'var(--fs-2xs)', color: 'var(--slate)', marginTop: 2 }}>{billableSplitLabel(row.billableHours, row.partialBillableHours, row.nonBillableHours)}</div>
             </>
           ) : <span style={{ color: 'var(--slate2)' }}>-</span>}
         </td>

@@ -40,10 +40,19 @@ export function applyTheme(theme: Theme) {
   if (theme === 'dark' || theme === 'glass') document.documentElement.setAttribute('data-theme', theme);
   else document.documentElement.removeAttribute('data-theme');
   write(THEME_KEY, theme);
+  // GLASS IS TEAL ONLY (Nov 2026): Glass always shows Teal; Light and Dark
+  // go back to the colour the person picked.
+  setAccentAttribute(getAccent());
 }
 
 export function applyAccent(accent: Accent) {
-  if (accent !== 'purple') document.documentElement.setAttribute('data-accent', accent);
-  else document.documentElement.removeAttribute('data-accent');
   write(ACCENT_KEY, accent);
+  setAccentAttribute(accent);
+}
+
+/** Puts the colour on <html>; while Glass is on it is always Teal. */
+function setAccentAttribute(accent: Accent) {
+  const shown = document.documentElement.getAttribute('data-theme') === 'glass' ? 'teal' : accent;
+  if (shown !== 'purple') document.documentElement.setAttribute('data-accent', shown);
+  else document.documentElement.removeAttribute('data-accent');
 }

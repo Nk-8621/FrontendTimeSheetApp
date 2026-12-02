@@ -12,6 +12,7 @@ import controls from '../styles/controls.module.css';
 import { Icon } from '../components/ui/Icon';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from '../components/approvals/ApprovalQueue.module.css';
+import { billableSplitLabel } from '../lib/billableSplit';
 
 interface ApprovalsPageProps {
   level2: boolean;
@@ -43,8 +44,6 @@ export function ApprovalsPage({ level2, title }: ApprovalsPageProps) {
   const totalHours = weekQueue.reduce((sum, q) => sum + q.totalHours, 0);
   const billableHours = weekQueue.reduce((sum, q) => sum + q.billableHours, 0);
   const partialBillableHours = weekQueue.reduce((sum, q) => sum + q.partialBillableHours, 0);
-  const pctBillable = totalHours ? Math.round((billableHours / totalHours) * 100) : 0;
-  const pctPartialBillable = totalHours ? Math.round((partialBillableHours / totalHours) * 100) : 0;
 
   const otherWeeksCount = (queue?.length ?? 0) - weekQueue.length;
 
@@ -139,7 +138,7 @@ export function ApprovalsPage({ level2, title }: ApprovalsPageProps) {
               <div className={`${kpiStyles.kpi} ${kpiStyles.a}`}>
                 <div className={kpiStyles.v}>{totalHours.toFixed(1)}<small> h</small></div>
                 <div className={kpiStyles.k} style={{ order: -1, marginBottom: 3 }}><span className={kpiStyles.tile}><Icon name="clock" /></span>Hours in queue</div>
-                <div className={kpiStyles.d}>{pctBillable}% billable · {pctPartialBillable}% partial</div>
+                <div className={kpiStyles.d}>{billableSplitLabel(billableHours, partialBillableHours, Math.max(0, totalHours - billableHours - partialBillableHours))}</div>
               </div>
             </div>
 

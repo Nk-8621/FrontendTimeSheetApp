@@ -38,7 +38,8 @@ export function MyTimesheetPage() {
   const { data: week, isError } = useWeek(employeeCode, weekStart);
   const { data: me } = useEmployee(employeeCode);
   const hour = new Date().getHours();
-  const greeting = `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}${me?.fullName ? `, ${me.fullName.split(' ')[0]}` : ''}`;
+  const greetingName = me?.fullName ? nameForGreeting(me.fullName) : '';
+  const greeting = `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}${greetingName ? `, ${greetingName}` : ''}`;
   const { data: manager } = useManager(employeeCode);
   const skipManagerQuery = useSkipManager(employeeCode);
   const skipManager = skipManagerQuery.data;
@@ -270,4 +271,13 @@ export function MyTimesheetPage() {
       </div>
     </>
   );
+}
+
+/** GREETING NAME (Dec 2026): the full name without single-letter initials,
+ * e.g. "S Hari Gopal" -> "Hari Gopal", "Kolli K S V V Nagendra Babu" ->
+ * "Kolli Nagendra Babu", "Vinod.S" -> "Vinod". If nothing is left, the
+ * full name is shown as it is. */
+function nameForGreeting(fullName: string): string {
+  const words = fullName.split(/[\s.]+/).filter((w) => w.length > 1);
+  return words.length > 0 ? words.join(' ') : fullName.trim();
 }

@@ -11,6 +11,7 @@ import controls from '../../styles/controls.module.css';
 import styles from './ApprovalQueue.module.css';
 import { WeekDetailTable } from '../timesheet/WeekDetailTable';
 import { splitReturnReason } from '../../lib/returnReason';
+import { billableSplitLabel } from '../../lib/billableSplit';
 
 
 function initialsOf(name: string) {
@@ -85,7 +86,6 @@ export function ApprovalQueueItem({ item, level2, readOnly = false }: ApprovalQu
 
   const returned = splitReturnReason(item.returnReason);
   const isBusy = mutations.approveLevel1.isPending || mutations.approveLevel2.isPending || mutations.reject.isPending;
-  const pctBillable = item.totalHours ? Math.round((item.billableHours / item.totalHours) * 100) : 0;
 
   return (
     <div className={`${styles.qRow} ${readOnly ? styles.returned : item.flags.length ? styles.flag : styles.clean} ${open ? styles.open : ''}`}>
@@ -121,7 +121,7 @@ export function ApprovalQueueItem({ item, level2, readOnly = false }: ApprovalQu
             <i style={{ width: `${item.totalHours ? (item.partialBillableHours / item.totalHours) * 100 : 0}%`, background: 'var(--partial)', display: 'block', height: '100%' }} />
             <i style={{ width: `${item.totalHours ? (item.nonBillableHours / item.totalHours) * 100 : 0}%`, background: 'var(--nonbill)', display: 'block', height: '100%' }} />
           </div>
-          <div className={`${styles.mt} num`}>{pctBillable}% billable</div>
+          <div className={`${styles.mt} num`}>{billableSplitLabel(item.billableHours, item.partialBillableHours, item.nonBillableHours)}</div>
         </div>
         <div style={{ flex: 1 }} />
         {readOnly ? (
