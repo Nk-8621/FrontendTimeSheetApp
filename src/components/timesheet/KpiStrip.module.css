@@ -158,3 +158,10 @@
     font-size: var(--fs-xs);
   }
 }
+
+/* APPLE-STYLE GLASS (Dec 2026): frosted card with a bright glass edge. */
+:global(:root[data-theme='glass']) .kpi {
+  border-color: var(--glassEdge);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+}

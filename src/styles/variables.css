@@ -224,6 +224,10 @@
   --paperAlt: #132540;
   --raised: #162A46;
   --hover: #1A3150;
+  /* Page area behind and between the cards in the side-menu navy, so the
+     lighter navy cards stand out. */
+  --panelBg: #0B1628;
+  --stickyBg: #0B1628;
   --overlay: rgba(0, 0, 0, 0.6);
 
   --ink: #E8EEF6;
@@ -358,17 +362,28 @@
 
   --chromeBg: transparent;
   --rail: transparent;
-  --panelBg: rgba(255, 255, 255, 0.54);
-  --cardBg: rgba(255, 255, 255, 0.80);
-  --stickyBg: rgba(255, 255, 255, 0.78);
-  --glassBlur: blur(18px) saturate(150%);
+  /* APPLE-STYLE GLASS (Dec 2026): more see-through layers, stronger blur,
+     bright glass edges, larger corners, Apple system font where available. */
+  --sans: -apple-system, 'SF Pro Text', 'Segoe UI Variable', 'Inter', sans-serif;
+  --mono: -apple-system, 'SF Pro Text', 'Segoe UI Variable', 'Inter', sans-serif;
+  --panelBg: rgba(255, 255, 255, 0.30);
+  --cardBg: rgba(255, 255, 255, 0.58);
+  --stickyBg: rgba(255, 255, 255, 0.28);
+  --paperAlt: rgba(255, 255, 255, 0.32);
+  --raised: rgba(255, 255, 255, 0.40);
+  --hover: rgba(255, 255, 255, 0.55);
+  --glassBlur: blur(40px) saturate(180%);
   --glassEdge: rgba(255, 255, 255, 0.75);
+  --rule: rgba(20, 40, 60, 0.08);
+  --ruleStrong: rgba(20, 40, 60, 0.14);
+  --rLg: 16px;
+  --rXl: 24px;
 
-  --railActive: rgba(255, 255, 255, 0.70);
+  --railActive: rgba(255, 255, 255, 0.75);
   --railHover: rgba(255, 255, 255, 0.45);
-  --railLine: rgba(255, 255, 255, 0.60);
+  --railLine: rgba(255, 255, 255, 0.55);
 
-  --sh1: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(40, 30, 90, 0.06);
+  --sh1: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 10px 30px rgba(20, 60, 90, 0.10);
 }
 :root[data-theme='glass'][data-accent='teal'] {
   /* Stronger grading: pale aqua at the top-left deepening to Carbynetech teal. */

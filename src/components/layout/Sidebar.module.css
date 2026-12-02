@@ -271,3 +271,16 @@
     justify-content: flex-start;
   }
 }
+
+/* APPLE-STYLE GLASS (Dec 2026): the menu floats as its own frosted panel. */
+@media (min-width: 961px) {
+  :global(:root[data-theme='glass']) .side {
+    margin: 12px 0 12px 12px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.34);
+    -webkit-backdrop-filter: var(--glassBlur);
+    backdrop-filter: var(--glassBlur);
+    border: 1px solid var(--glassEdge);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 20px 50px rgba(20, 60, 90, 0.12);
+  }
+}
