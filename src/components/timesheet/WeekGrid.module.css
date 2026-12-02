@@ -674,3 +674,13 @@ button.bt:hover {
     padding-bottom: 5px;
   }
 }
+
+/* Legend swatches: same colours as before, shown stronger so they are
+   visible - bigger, with a thin outline; the pale ones more saturated.
+   Display only. */
+.legend .sw {
+  width: 14px;
+  height: 14px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.legend .sw:not(.b):not(.pb) { filter: saturate(3) brightness(0.88); }
