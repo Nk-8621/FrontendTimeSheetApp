@@ -34,6 +34,7 @@ import controls from '../styles/controls.module.css';
 import drawerStyles from '../components/timesheet/EntryDrawer.module.css';
 import styles from './MasterData.module.css';
 import { dayMonth } from '../lib/dates';
+import { ProfilePhotoEditor } from '../components/profile/ProfilePhotoEditor';
 
 /** Project List dates: '1 Dec 2026'. */
 const projectDate = (iso: string) => `${dayMonth(iso)} ${iso.slice(0, 4)}`;
@@ -70,7 +71,7 @@ export function MasterDataPage() {
   // "Deactivated (n)" button switches to the deactivated ones and back.
   const [showDeactivated, setShowDeactivated] = useState(false);
   const { openDrawer, closeDrawer, toast, confirm } = useUI();
-  const { employeeCode: myEmployeeCode } = useSession();
+  const { employeeCode: myEmployeeCode, isAdmin } = useSession();
 
   const departments = useDepartments();
   const accounts = useAccounts();
@@ -428,6 +429,23 @@ export function MasterDataPage() {
     });
   }
 
+  /** PROFILE PHOTOS (Dec 2026): Admin changes or removes someone's photo. */
+  function handleEditPhoto(employee: EmployeeDto) {
+    openDrawer({
+      title: `Profile photo — ${employee.fullName}`,
+      size: 'centerSmall',
+      body: (
+        <ProfilePhotoEditor
+          employeeCode={employee.employeeCode}
+          fullName={employee.fullName}
+          initials={employee.initials}
+          forSomeoneElse
+          onClose={closeDrawer}
+        />
+      ),
+    });
+  }
+
   function handleEditAllocations(employee: { employeeCode: string; fullName: string }) {
     openDrawer({
       title: `Projects — ${employee.fullName}`,
@@ -633,7 +651,7 @@ export function MasterDataPage() {
 
             {tab === 'res' && (
               <RecordsCard count={filteredEmployees.length}>
-                <thead><tr><th>Resource</th><th>Designation</th><th>Department</th><th>Level 1 approver</th><th>Level 2 approver</th><th>Primary client</th><th>Status</th><th style={{ width: 150 }} /></tr></thead>
+                <thead><tr><th>Resource</th><th>Designation</th><th>Department</th><th>Level 1 approver</th><th>Level 2 approver</th><th>Primary client</th><th>Status</th><th style={{ width: 186 }} /></tr></thead>
                 <tbody>
                   {filteredEmployees.map((e) => (
                     <ResourceRow
@@ -646,6 +664,7 @@ export function MasterDataPage() {
                       onShowError={showError}
                       onEdit={handleEditEmployee}
                       onEditAllocations={handleEditAllocations}
+                      onEditPhoto={isAdmin ? handleEditPhoto : undefined}
                     />
                   ))}
                 </tbody>
@@ -673,7 +692,7 @@ export function MasterDataPage() {
 }
 
 function ResourceRow({
-  employee, employeeById, isSelf, deptName, accounts, onShowError, onEdit, onEditAllocations,
+  employee, employeeById, isSelf, deptName, accounts, onShowError, onEdit, onEditAllocations, onEditPhoto,
 }: {
   employee: EmployeeDto;
   /** The full employee list, already loaded for this tab - Level 1/Level 2
@@ -686,6 +705,8 @@ function ResourceRow({
   onShowError: (err: unknown, fallback: string) => void;
   onEdit: (employee: EmployeeDto) => void;
   onEditAllocations: (employee: { employeeCode: string; fullName: string }) => void;
+  /** PROFILE PHOTOS (Dec 2026): Admin changes this person's photo. Not passed for non-admins. */
+  onEditPhoto?: (employee: EmployeeDto) => void;
 }) {
   const managerOf = (e: EmployeeDto | undefined) =>
     e && e.managerEmployeeId !== null ? employeeById.get(e.managerEmployeeId) : undefined;
@@ -747,6 +768,9 @@ function ResourceRow({
       <td>
         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
           <EditButton label={`Edit employee ${employee.fullName}`} onClick={() => onEdit(employee)} disabled={!employee.isActive} />
+          {onEditPhoto && (
+            <EditButton icon="camera" label={`Profile photo of ${employee.fullName}`} onClick={() => onEditPhoto(employee)} disabled={!employee.isActive} />
+          )}
           <button className={`${controls.btn} ${controls.sm}`} onClick={() => onEditAllocations(employee)}>
             Projects
           </button>

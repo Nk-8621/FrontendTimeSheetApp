@@ -1,0 +1,51 @@
+/* PROFILE PHOTOS (Dec 2026): the Profile photo window. */
+.wrap {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 4px 0 6px;
+}
+.preview {
+  width: 112px;
+  height: 112px;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--oxideTint);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--rule);
+}
+.preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.big {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--link);
+  font-size: 34px;
+  font-weight: 700;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.name {
+  font-weight: 600;
+  color: var(--ink);
+}
+.code {
+  margin-top: -6px;
+  font-size: var(--fs-xs);
+  color: var(--slate);
+}
+.remove {
+  margin-left: auto;
+  color: var(--clay);
+}
