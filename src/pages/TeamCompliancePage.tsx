@@ -94,7 +94,7 @@ function TeamComplianceRow({ row, weekStart }: TeamComplianceRowProps) {
             </div>
           </div>
         </td>
-        <td style={{ padding: '9px 14px', borderTop: '1px solid var(--rule)', fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{row.departmentName}</td>
+        <td style={{ padding: '9px 14px', borderTop: '1px solid var(--rule)', fontSize: 'var(--fs-xs)', color: 'var(--slate)', overflowWrap: 'anywhere' }}>{row.departmentName}</td>
         {row.dailyHours.map((h, i) => {
           const leaveHalf = row.dailyLeaveHalf[i];
           return (
@@ -247,7 +247,18 @@ export function TeamCompliancePage() {
             </div>
 
             <div className={queueStyles.table} style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              {/* FIXED COLUMNS (Dec 2026): fixed column widths, so the columns no
+                  longer move when the rows change (e.g. a different status filter). */}
+              <table style={{ width: '100%', minWidth: 1000, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                <colgroup>
+                  <col />{/* Resource - takes the remaining width */}
+                  <col style={{ width: 134 }} />{/* Department */}
+                  {DAY_NAMES.map((d) => <col key={d} style={{ width: 44 }} />)}
+                  <col style={{ width: 70 }} />{/* Logged */}
+                  <col style={{ width: 56 }} />{/* Cap. */}
+                  <col style={{ width: 124 }} />{/* Billable split */}
+                  <col style={{ width: 216 }} />{/* Status + filter */}
+                </colgroup>
                 <thead>
                   <tr>
                     <th style={{ textAlign: 'left', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Resource</th>
@@ -260,7 +271,7 @@ export function TeamCompliancePage() {
                     ))}
                     <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Logged</th>
                     <th style={{ textAlign: 'right', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Cap.</th>
-                    <th style={{ width: 112, textAlign: 'left', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Billable split</th>
+                    <th style={{ width: 124, textAlign: 'left', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>Billable split</th>
                     <th style={{ textAlign: 'left', padding: '10px 14px', fontSize: 'var(--fs-sm)', fontWeight: 500, color: 'var(--slate)', background: 'var(--paperAlt)', borderBottom: '1px solid var(--rule)' }}>
                       {/* STATUS FILTER (Dec 2026): right beside the Status heading. */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

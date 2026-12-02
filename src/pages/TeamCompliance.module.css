@@ -111,7 +111,7 @@
   border: 1px solid var(--ruleStrong, #d0d5dd);
   border-radius: 6px;
   padding: 3px 6px;
-  max-width: 170px;
+  max-width: 140px;
   cursor: pointer;
 }
 .statusFilter:focus { outline: 2px solid var(--link); outline-offset: 1px; }
