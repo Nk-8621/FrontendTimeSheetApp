@@ -115,3 +115,26 @@
   cursor: pointer;
 }
 .statusFilter:focus { outline: 2px solid var(--link); outline-offset: 1px; }
+
+/* FIXED COLUMNS (Dec 2026): column widths. Day columns never change; the
+   other columns get more room on wider screens, Resource takes the rest. */
+.cDay { width: 44px; }
+.cDept { width: 134px; }
+.cLogged { width: 70px; }
+.cCap { width: 56px; }
+.cBill { width: 124px; }
+.cStatus { width: 216px; }
+@media (min-width: 1500px) {
+  .cDept { width: 170px; }
+  .cLogged { width: 92px; }
+  .cCap { width: 76px; }
+  .cBill { width: 160px; }
+  .cStatus { width: 250px; }
+}
+@media (min-width: 1750px) {
+  .cDept { width: 200px; }
+  .cLogged { width: 108px; }
+  .cCap { width: 92px; }
+  .cBill { width: 186px; }
+  .cStatus { width: 280px; }
+}
