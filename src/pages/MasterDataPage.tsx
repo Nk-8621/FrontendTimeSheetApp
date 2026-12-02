@@ -66,6 +66,9 @@ export function MasterDataPage() {
   // One search box, shared by the long list tabs (Customers, Projects,
   // Resources) and cleared on every tab switch.
   const [search, setSearch] = useState('');
+  // DEACTIVATED (Dec 2026): Resources shows active employees; the
+  // "Deactivated (n)" button switches to the deactivated ones and back.
+  const [showDeactivated, setShowDeactivated] = useState(false);
   const { openDrawer, closeDrawer, toast, confirm } = useUI();
   const { employeeCode: myEmployeeCode } = useSession();
 
@@ -107,7 +110,9 @@ export function MasterDataPage() {
     matches(p.code, p.name, accName(p.accountId), p.projectTypeName, p.projectLeadEmployeeName, p.projectManagerEmployeeName));
   // Always A-Z by name: the server sends employees in no fixed order, so the
   // list used to jump around after a save (e.g. editing someone's projects).
+  const deactivatedCount = (employees.data ?? []).filter((e) => !e.isActive).length;
   const filteredEmployees = (employees.data ?? [])
+    .filter((e) => e.isActive !== showDeactivated)
     .filter((e) => matches(e.fullName, e.employeeCode, e.designation, deptName(e.departmentId), e.managerName))
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
   const showSearch = tab === 'acc' || tab === 'proj' || tab === 'res';
@@ -461,7 +466,7 @@ export function MasterDataPage() {
           <>
             <div className={styles.tabs}>
               {TABS.map(([key, label]) => (
-                <button key={key} className={tab === key ? styles.on : ''} onClick={() => { setTab(key); setSearch(''); }}>{label}</button>
+                <button key={key} className={tab === key ? styles.on : ''} onClick={() => { setTab(key); setSearch(''); setShowDeactivated(false); }}>{label}</button>
               ))}
             </div>
 
@@ -480,8 +485,26 @@ export function MasterDataPage() {
                     />
                   </div>
                 )}
+                {tab === 'res' && (
+                  <div className={`${styles.statusToggle} ${styles.toolbarAction}`} role="group" aria-label="Show active or inactive resources">
+                    <button
+                      className={`${styles.stActive} ${!showDeactivated ? styles.stOn : ''}`}
+                      onClick={() => setShowDeactivated(false)}
+                      aria-pressed={!showDeactivated}
+                    >
+                      Active ({(employees.data ?? []).length - deactivatedCount})
+                    </button>
+                    <button
+                      className={`${styles.stDeactivated} ${showDeactivated ? styles.stOn : ''}`}
+                      onClick={() => setShowDeactivated(true)}
+                      aria-pressed={showDeactivated}
+                    >
+                      Inactive ({deactivatedCount})
+                    </button>
+                  </div>
+                )}
                 {addHandlers[tab] && (
-                  <button className={`${controls.btn} ${controls.pri} ${controls.sm} ${styles.toolbarAction}`} onClick={addHandlers[tab]!}>New Record</button>
+                  <button className={`${controls.btn} ${controls.pri} ${controls.sm} ${tab === 'res' ? '' : styles.toolbarAction}`} onClick={addHandlers[tab]!}>New Record</button>
                 )}
               </div>
             )}
