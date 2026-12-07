@@ -2,14 +2,19 @@ import { getAuthHeaders } from './authBridge';
 import { ApiError, http } from './httpClient';
 
 /** EFFECTIVE HOURS (Dec 2026): Master Data > Effective Hours. */
+export interface EffectiveHoursDayDto {
+  date: string;
+  /** null = no Keka row for this person on this day. */
+  effectiveHours: number | null;
+  timesheetHours: number;
+}
 export interface EffectiveHoursRowDto {
   employeeCode: string;
   fullName: string;
   designation: string;
   departmentName: string;
-  timesheetHours: number;
-  /** null = no Keka data uploaded for this person in the chosen dates. */
-  effectiveHours: number | null;
+  /** Every day of the chosen range, in date order. */
+  days: EffectiveHoursDayDto[];
 }
 export interface EffectiveHoursUploadInfoDto { fileName: string; fromDate: string; toDate: string; rowCount: number; uploadedBy: string; uploadedAt: string }
 export interface EffectiveHoursReportDto { from: string; to: string; uploads: EffectiveHoursUploadInfoDto[]; rows: EffectiveHoursRowDto[] }
