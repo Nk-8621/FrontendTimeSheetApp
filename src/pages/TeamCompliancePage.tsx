@@ -16,6 +16,11 @@ import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './TeamCompliance.module.css';
 import { billableSplitLabel } from '../lib/billableSplit';
 import { WEEK_STATUS_LABELS } from '../types/meridian';
+import { useSession } from '../session/SessionContext';
+import { useUI } from '../components/ui/UIProvider';
+import { NotifyNotStartedDialog } from '../components/team/NotifyNotStartedDialog';
+import { teamApi } from '../api/team';
+import { ApiError } from '../api/httpClient';
 
 /** STATUS FILTER (Dec 2026): the statuses offered in the filter, in week order. */
 const STATUS_FILTER_OPTIONS = ['NotStarted', 'Draft', 'PendingL1', 'PendingL2', 'Rejected', 'Approved'];
@@ -145,6 +150,12 @@ export function TeamCompliancePage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(''); // '' = all statuses
   const today = toISO(new Date());
+  // NOTIFY NOT STARTED (Dec 2026): admin-only button that emails everyone
+  // whose week is Not Started, after a confirmation listing them.
+  const { isAdmin } = useSession();
+  const { toast } = useUI();
+  const [isNotifyOpen, setIsNotifyOpen] = useState(false);
+  const [isSending, setIsSending] = useState(false);
 
   const shiftWeek = (direction: -1 | 1) => setWeekStart((w) => addDays(w, direction * 7));
   const days = weekDays(weekStart);
@@ -159,6 +170,28 @@ export function TeamCompliancePage() {
     (!searchText ||
     [r.fullName, r.employeeCode, r.designation, r.departmentName]
       .some((v) => v?.toLowerCase().includes(searchText))));
+  const notStartedRows = (rows ?? []).filter((r) => r.status === 'NotStarted');
+  const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const weekLabel = `${fmt(days[0])} – ${fmt(days[6])}`;
+  async function handleSendNotify() {
+    setIsSending(true);
+    try {
+      const result = await teamApi.notifyNotStarted(weekStart, notStartedRows.map((r) => r.employeeCode));
+      setIsNotifyOpen(false);
+      const notSent = result.items.filter((i) => i.status !== 'Sent');
+      if (notSent.length === 0) {
+        toast(`Email sent to ${result.sentCount} employee${result.sentCount === 1 ? '' : 's'}.`, 'ok');
+      } else {
+        const reason: Record<string, string> = { Failed: 'failed', NoEmail: 'no email address', NotInTestGroup: 'not in test group', NoLongerNotStarted: 'already started' };
+        const names = notSent.map((i) => `${i.fullName} (${reason[i.status] ?? i.status})`).join(', ');
+        toast(`Email sent to ${result.sentCount}. Not sent: ${names}`, result.sentCount > 0 ? 'ok' : 'bad');
+      }
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Could not send the emails.', 'bad');
+    } finally {
+      setIsSending(false);
+    }
+  }
   const statusCount = (status: string) => rows?.filter((r) => r.status === status).length ?? 0;
 
   const totalHours = rows?.reduce((sum, r) => sum + r.totalHours, 0) ?? 0;
@@ -241,7 +274,20 @@ export function TeamCompliancePage() {
                   aria-label="Search team members"
                 />
               </div>
-              <button style={{ marginLeft: 'auto' }} className={controls.btn} onClick={handleExportSummary} disabled={rows.length === 0}>
+              {/* Shown only to admins, and only while the status filter is Not Started. */}
+              {isAdmin && statusFilter === 'NotStarted' && (
+                <button
+                  style={{ marginLeft: 'auto' }}
+                  className={controls.btn}
+                  onClick={() => setIsNotifyOpen(true)}
+                  disabled={notStartedRows.length === 0}
+                  title="Email everyone whose timesheet for this week is Not Started"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" /></svg>
+                  Notify
+                </button>
+              )}
+              <button style={isAdmin && statusFilter === 'NotStarted' ? undefined : { marginLeft: 'auto' }} className={controls.btn} onClick={handleExportSummary} disabled={rows.length === 0}>
                 Download weekly summary (CSV)
               </button>
             </div>
@@ -325,6 +371,15 @@ export function TeamCompliancePage() {
           </>
         )}
       </div>
+      {isNotifyOpen && (
+        <NotifyNotStartedDialog
+          weekLabel={weekLabel}
+          people={notStartedRows}
+          isSending={isSending}
+          onConfirm={handleSendNotify}
+          onCancel={() => setIsNotifyOpen(false)}
+        />
+      )}
     </>
   );
 }

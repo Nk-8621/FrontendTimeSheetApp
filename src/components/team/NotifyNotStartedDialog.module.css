@@ -1,0 +1,83 @@
+/* NOTIFY NOT STARTED (Dec 2026) - same look as ConfirmDialog. */
+/* In-app confirmation box - see ConfirmDialog.tsx. Sits above drawers (41) and toasts (50). */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(21, 26, 33, 0.45);
+}
+.title {
+  margin: 2px 0 6px;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+.message {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--btnH);
+  padding: 0 var(--btnPadX);
+  font-family: var(--sans);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  border-radius: var(--rBtn);
+  border: 1px solid var(--ruleStrong);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shBtn);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.btn:hover {
+  background: var(--hover);
+  border-color: var(--oxide);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--oxideMid);
+  outline-offset: 1px;
+}
+.primary {
+  background: var(--btnPri);
+  border-color: var(--btnPri);
+  color: var(--btnPriInk);
+}
+.primary:hover {
+  background: var(--btnPriHover);
+  border-color: var(--btnPriHover);
+}
+/* APPLE-STYLE GLASS (Dec 2026): frosted confirmation box. */
+:global(:root[data-theme='glass']) .overlay {
+  background: rgba(20, 40, 60, 0.22);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.box { width: 560px; max-width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--paper); border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.25); padding: 22px 22px 18px; font-family: var(--sans); }
+.head { display: flex; gap: 14px; }
+.icon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--oxideTint); color: var(--link); display: flex; align-items: center; justify-content: center; }
+.list { margin-top: 14px; border: 1px solid var(--rule); border-radius: 6px; overflow-y: auto; max-height: 320px; }
+.item { display: grid; grid-template-columns: 1fr 90px 150px; gap: 10px; padding: 7px 12px; font-size: var(--fs-sm); border-top: 1px solid var(--rule); color: var(--ink); }
+.item:first-child { border-top: 0; }
+.listHead { position: sticky; top: 0; background: var(--paperAlt); color: var(--slate); font-weight: 500; }
+.name { font-weight: 600; }
+.muted { color: var(--slate); overflow-wrap: anywhere; }
+.btn:disabled { opacity: .55; cursor: default; }
