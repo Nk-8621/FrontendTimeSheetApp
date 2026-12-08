@@ -179,7 +179,8 @@ export function TeamCompliancePage() {
     (!searchText ||
     [r.fullName, r.employeeCode, r.designation, r.departmentName]
       .some((v) => v?.toLowerCase().includes(searchText))));
-  const notStartedRows = (rows ?? []).filter((r) => r.status === 'NotStarted');
+  // NEVER NOTIFY (Dec 2026): people on the backend's exclude list are not offered.
+  const notStartedRows = (rows ?? []).filter((r) => r.status === 'NotStarted' && !r.excludedFromNotify);
   const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const weekLabel = `${fmt(days[0])} – ${fmt(days[6])}`;
   async function handleSendNotify(employeeCodes: string[]) {
@@ -192,7 +193,7 @@ export function TeamCompliancePage() {
       if (notSent.length === 0) {
         toast(`Email sent to ${result.sentCount} employee${result.sentCount === 1 ? '' : 's'}.`, 'ok');
       } else {
-        const reason: Record<string, string> = { Failed: 'failed', NoEmail: 'no email address', NotInTestGroup: 'not in test group', NoLongerNotStarted: 'already started' };
+        const reason: Record<string, string> = { Failed: 'failed', NoEmail: 'no email address', NotInTestGroup: 'not in test group', NoLongerNotStarted: 'already started', Excluded: 'on the never-notify list' };
         const names = notSent.map((i) => `${i.fullName} (${reason[i.status] ?? i.status})`).join(', ');
         toast(`Email sent to ${result.sentCount}. Not sent: ${names}`, result.sentCount > 0 ? 'ok' : 'bad');
       }

@@ -560,6 +560,8 @@ export interface TeamComplianceRowDto {
   billableHours: number;
   partialBillableHours: number;
   nonBillableHours: number;
+  /** NEVER NOTIFY (Dec 2026): never offered in the Notify box. */
+  excludedFromNotify?: boolean;
 }
 
 /** One logged line, with every level of the hierarchy resolved to a display

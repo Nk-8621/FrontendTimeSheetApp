@@ -97,6 +97,9 @@ function Th({ label, tip, right }: { label: string; tip: string; right?: boolean
   );
 }
 
+/** LEAVE DAYS (Dec 2026): full or half-day leave in the timesheet. */
+const isLeave = (dayType?: string) => dayType === 'L' || dayType === 'LH';
+
 function fmtDiff(d: number) {
   if (Math.abs(d) < 0.05) return '0.0 h';
   return `${d > 0 ? '+' : '−'}${h1(Math.abs(d))} h`;
@@ -320,12 +323,17 @@ export function EffectiveHoursPage() {
                           <table className={styles.dayTable}>
                             <thead><tr><th>Date</th><th style={{ textAlign: 'right' }}>Keka hours</th><th style={{ textAlign: 'right' }}>Timesheet hours</th><th style={{ textAlign: 'right' }}>Difference</th></tr></thead>
                             <tbody>
-                              {s.row.days.filter((d) => d.effectiveHours !== null || d.timesheetHours > 0).map((d) => {
+                              {s.row.days.filter((d) => d.effectiveHours !== null || d.timesheetHours > 0 || isLeave(d.dayType)).map((d) => {
                                 const gap = d.effectiveHours === null ? null : d.timesheetHours - d.effectiveHours;
-                                const unfilled = (d.effectiveHours ?? 0) > 0 && d.timesheetHours === 0;
+                                const leave = isLeave(d.dayType);
+                                const unfilled = (d.effectiveHours ?? 0) > 0 && d.timesheetHours === 0 && d.dayType !== 'L';
                                 return (
                                   <tr key={d.date} className={unfilled ? styles.unfilled : undefined}>
-                                    <td>{fmtDay(d.date)}{unfilled && <span className={styles.flag}>not filled</span>}</td>
+                                    <td>
+                                      {fmtDay(d.date)}
+                                      {leave && <span className={styles.leaveTag}>{d.dayType === 'LH' ? 'Half-day leave' : 'Leave'}</span>}
+                                      {unfilled && <span className={styles.flag}>not filled</span>}
+                                    </td>
                                     <td className="num" style={{ textAlign: 'right' }}>{d.effectiveHours === null ? '–' : h1(d.effectiveHours)}</td>
                                     <td className="num" style={{ textAlign: 'right' }}>{h1(d.timesheetHours)}</td>
                                     <td className="num" style={{ textAlign: 'right', color: gap === null || Math.abs(gap) < 0.05 ? 'var(--slate2)' : gap < 0 ? 'var(--clay)' : '#6941C6' }}>{gap === null ? '–' : fmtDiff(gap)}</td>

@@ -42,3 +42,4 @@
 .modalHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .modalHead h3 { margin: 0; font-size: var(--fs-lg); font-weight: 600; color: var(--ink); }
 .historyNote { margin-top: 12px; font-size: var(--fs-xs); color: var(--slate); }
+.leaveTag { margin-left: 8px; padding: 0 6px; border-radius: 999px; background: repeating-linear-gradient(45deg, var(--leaveA) 0 4px, var(--leaveB) 4px 8px); color: var(--ink2); font-size: var(--fs-2xs); font-weight: 600; }

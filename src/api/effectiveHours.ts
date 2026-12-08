@@ -7,6 +7,8 @@ export interface EffectiveHoursDayDto {
   /** null = no Keka row for this person on this day. */
   effectiveHours: number | null;
   timesheetHours: number;
+  /** LEAVE DAYS (Dec 2026): W, WFH, OD, L (leave), LH (half-day leave), H (holiday), O (week-off). */
+  dayType?: string;
 }
 export interface EffectiveHoursRowDto {
   employeeCode: string;
