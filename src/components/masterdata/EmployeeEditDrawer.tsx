@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { DepartmentDto, EmployeeDto, UpdateEmployeeRequest } from '../../api/types';
 import controls from '../../styles/controls.module.css';
 import styles from '../timesheet/EntryDrawer.module.css';
+import dstyles from './EmployeeEditDrawer.module.css';
 
 interface EmployeeEditDrawerProps {
   employee: EmployeeDto;
@@ -25,6 +26,7 @@ export function EmployeeEditDrawer({ employee, departments, employees, isSaving,
   const [designation, setDesignation] = useState(employee.designation);
   const [departmentId, setDepartmentId] = useState<number | ''>(employee.departmentId);
   const [managerEmployeeCode, setManagerEmployeeCode] = useState(currentManager?.employeeCode ?? '');
+  const [isAtClientLocation, setIsAtClientLocation] = useState(employee.isAtClientLocation ?? false);
   const [error, setError] = useState('');
 
   // An employee can't manage themselves; the backend also blocks anyone who
@@ -46,6 +48,7 @@ export function EmployeeEditDrawer({ employee, departments, employees, isSaving,
       designation: designation.trim(),
       departmentId,
       managerEmployeeCode,
+      isAtClientLocation,
     });
   }
 
@@ -107,6 +110,20 @@ export function EmployeeEditDrawer({ employee, departments, employees, isSaving,
           {managerChanged
             ? 'Takes effect immediately — including weeks this employee has already submitted that are still waiting for approval.'
             : 'The manager approves their timesheets at Level 1.'}
+        </div>
+      </div>
+
+      {/* CLIENT LOCATION (Dec 2026) */}
+      <div className={controls.field}>
+        <label className={dstyles.switchRow}>
+          <input type="checkbox" className={dstyles.switchInput} checked={isAtClientLocation} onChange={(e) => setIsAtClientLocation(e.target.checked)} />
+          <span className={dstyles.switch} aria-hidden="true" />
+          <span>Works at client location</span>
+        </label>
+        <div className={controls.hint}>
+          {isAtClientLocation
+            ? 'On: no timesheet for this person. Their hours are left out of Reports, Team Compliance and Effective Hours, and they get no reminder emails.'
+            : 'Turn on for people working at a client site who do not fill timesheets here.'}
         </div>
       </div>
 

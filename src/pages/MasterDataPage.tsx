@@ -28,7 +28,6 @@ import { ProjectTypeTemplateDrawer } from '../components/masterdata/ProjectTypeT
 import { EmployeeAllocationsDrawer } from '../components/masterdata/EmployeeAllocationsDrawer';
 import { EmployeeEditDrawer } from '../components/masterdata/EmployeeEditDrawer';
 import { EditButton } from '../components/ui/EditButton';
-import { EffectiveHoursPanel } from '../components/masterdata/EffectiveHoursPanel';
 import { WeekOffsPanel } from '../components/masterdata/WeekOffsPanel';
 import { HolidayCalendarPanel } from '../components/masterdata/HolidayCalendarPanel';
 import controls from '../styles/controls.module.css';
@@ -39,13 +38,12 @@ import { dayMonth } from '../lib/dates';
 /** Project List dates: '1 Dec 2026'. */
 const projectDate = (iso: string) => `${dayMonth(iso)} ${iso.slice(0, 4)}`;
 
-type Tab = 'dept' | 'acc' | 'proj' | 'modtask' | 'ptype' | 'res' | 'palloc' | 'hol' | 'woff' | 'eff';
+type Tab = 'dept' | 'acc' | 'proj' | 'modtask' | 'ptype' | 'res' | 'palloc' | 'hol' | 'woff';
 const TABS: [Tab, string][] = [
   ['dept', 'Departments'], ['acc', 'Customers & Internal'], ['ptype', 'Project Templates'],
   ['proj', 'Project List'], ['modtask', 'Modules & Task Types'],
   ['res', 'Resources'], ['palloc', 'Resource Allocation'], ['hol', 'Holiday calendar'],
   ['woff', 'Custom WeekOffs'], // WEEK OFFS (Nov 2026)
-  ['eff', 'Effective Hours'], // EFFECTIVE HOURS (Dec 2026)
 ];
 
 /** A tab's table content, wrapped in the wireframe's card + record-count
@@ -456,7 +454,6 @@ export function MasterDataPage() {
     palloc: null,
     hol: null, // the Holiday calendar has its own New Record button, next to its filters
     woff: null, // the Custom WeekOffs tab has its own Add Week Off button
-    eff: null,
   };
 
   return (
@@ -659,9 +656,6 @@ export function MasterDataPage() {
 
             {tab === 'woff' && <WeekOffsPanel />}
 
-            {/* EFFECTIVE HOURS (Dec 2026): Keka effective hours vs timesheet hours. */}
-            {tab === 'eff' && <EffectiveHoursPanel />}
-
             {tab === 'hol' && (
               // HOLIDAY CALENDAR (Nov 2026): year + Carbynetech/client view, grouped by month.
               <HolidayCalendarPanel
@@ -729,6 +723,9 @@ function ResourceRow({
     <tr style={{ opacity: employee.isActive ? 1 : 0.55 }}>
       <td>
         <b style={{ display: 'inline-block', minWidth: 160 }}>{employee.fullName}</b>
+        {employee.isAtClientLocation && (
+          <span className={styles.clientTag} title="Works at client location - no timesheet, left out of Reports, Team Compliance, Effective Hours and reminders.">At client location</span>
+        )}
       </td>
       <td style={{ color: 'var(--slate)' }}>{employee.designation}</td>
       <td style={{ color: 'var(--slate)', whiteSpace: 'nowrap' }}>{deptName(employee.departmentId)}</td>

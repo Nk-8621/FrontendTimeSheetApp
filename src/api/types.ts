@@ -322,6 +322,9 @@ export interface EmployeeDto {
   isActive: boolean;
   primaryAccountId: number | null;
   email: string | null;
+  /** CLIENT LOCATION (Dec 2026): works at a client location - no timesheet,
+   * left out of Reports, Team Compliance, Effective Hours and reminders. */
+  isAtClientLocation?: boolean;
 }
 
 /** Admin edit of an existing employee (Resources tab › Edit). All fields are
@@ -332,6 +335,8 @@ export interface UpdateEmployeeRequest {
   designation: string;
   departmentId: number;
   managerEmployeeCode: string;
+  /** CLIENT LOCATION (Dec 2026) */
+  isAtClientLocation: boolean;
 }
 
 /** Monday..Sunday, matching the backend's HoursByDay array order. */

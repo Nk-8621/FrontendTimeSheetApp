@@ -23,6 +23,7 @@ const RequestApprovalPage = lazy(() => import('./pages/RequestApprovalPage').the
 const MasterDataPage = lazy(() => import('./pages/MasterDataPage').then((m) => ({ default: m.MasterDataPage })));
 const TeamCompliancePage = lazy(() => import('./pages/TeamCompliancePage').then((m) => ({ default: m.TeamCompliancePage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const EffectiveHoursPage = lazy(() => import('./pages/EffectiveHoursPage').then((m) => ({ default: m.EffectiveHoursPage }))); // EFFECTIVE HOURS (Dec 2026)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -113,6 +114,15 @@ function App() {
                       element={
                         <ProtectedRoute navKey="rep">
                           <ReportsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    {/* EFFECTIVE HOURS (Dec 2026): Insights > Effective Hours, admins only. */}
+                    <Route
+                      path="eff"
+                      element={
+                        <ProtectedRoute navKey="eff">
+                          <EffectiveHoursPage />
                         </ProtectedRoute>
                       }
                     />

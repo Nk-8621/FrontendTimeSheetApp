@@ -26,16 +26,32 @@ export const effectiveHoursApi = {
   get: (from: string, to: string, departmentId: number | undefined) =>
     http.get<EffectiveHoursReportDto>(`/api/effective-hours?from=${from}&to=${to}${departmentId ? `&departmentId=${departmentId}` : ''}`),
 
-  /** Multipart upload - same pattern as timesheetImport.ts. */
-  async upload(file: File): Promise<EffectiveHoursImportResultDto> {
+  /** The last 5 uploads (upload history). */
+  getUploads: () => http.get<EffectiveHoursUploadInfoDto[]>('/api/effective-hours/uploads'),
+
+  /** Weekly upload (multipart, same pattern as timesheetImport.ts): rows
+   * dated outside the selected week are skipped by the backend. */
+  async upload(file: File, weekStart: string): Promise<EffectiveHoursImportResultDto> {
     const formData = new FormData();
     formData.append('file', file);
     const authHeaders = await getAuthHeaders();
-    const response = await fetch(`${API_BASE_URL}/api/effective-hours/upload`, { method: 'POST', headers: { ...authHeaders }, body: formData });
+    const response = await fetch(`${API_BASE_URL}/api/effective-hours/upload?weekStart=${weekStart}`, { method: 'POST', headers: { ...authHeaders }, body: formData });
     if (!response.ok) {
       const errorBody = await response.json().catch(() => null);
       throw new ApiError(response.status, errorBody?.title ?? 'Could not upload the Keka file.');
     }
     return response.json();
+  },
+
+  /** The blank Excel template, built by the backend and saved as a file
+   * (no page change). */
+  async downloadTemplate(): Promise<Blob> {
+    const authHeaders = await getAuthHeaders();
+    const response = await fetch(`${API_BASE_URL}/api/effective-hours/template`, { method: 'GET', headers: { ...authHeaders } });
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => null);
+      throw new ApiError(response.status, errorBody?.title ?? 'Could not download the template.');
+    }
+    return response.blob();
   },
 };
