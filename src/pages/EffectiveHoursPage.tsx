@@ -214,16 +214,9 @@ export function EffectiveHoursPage() {
         </div>
       )}
 
-      {report.data && (
-        <div className={uploads.length > 0 ? styles.infoOk : styles.infoNone}>
-          {uploads.length > 0
-            ? uploads.slice(0, 3).map((u) => (
-              <div key={u.fileName + u.uploadedAt}>
-                Keka data: <b>{u.fileName}</b> · covers {fmtDate(u.fromDate)} – {fmtDate(u.toDate)} · uploaded by {u.uploadedBy || 'Admin'} on {new Date(u.uploadedAt.endsWith('Z') ? u.uploadedAt : u.uploadedAt + 'Z').toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
-              </div>
-            ))
-            : <>No Keka file uploaded for this week yet, so there is nothing to compare. Upload HR's Keka file for this week.</>}
-        </div>
+      {/* Uploaded files are listed under "Upload history"; only say when this week has none. */}
+      {report.data && uploads.length === 0 && (
+        <div className={styles.infoNone}>No Keka file uploaded for this week yet, so there is nothing to compare. Upload HR's Keka file for this week.</div>
       )}
 
       {report.data && withKeka.length > 0 && (

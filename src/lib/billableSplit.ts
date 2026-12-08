@@ -35,3 +35,29 @@ function wholePercents(values: number[]): number[] {
   }
   return result;
 }
+
+/**
+ * CAPACITY SPLIT (Dec 2026): Team Compliance - each type as a share of the
+ * week's capacity, not of the hours logged. 20 h billable of a 40 h week =
+ * "50% billable"; the rest of the bar stays empty (not logged yet). If more
+ * than the capacity was logged, the logged total is used instead, so the
+ * parts never go over 100%.
+ */
+export function capacitySplitPercents(billableHours: number, partialHours: number, nonBillableHours: number, capacityHours: number) {
+  const logged = billableHours + partialHours + nonBillableHours;
+  const base = Math.max(capacityHours, logged);
+  const pct = (h: number) => (base > 0 ? Math.round((h / base) * 100) : 0);
+  return { billable: pct(billableHours), partial: pct(partialHours), nonBillable: pct(nonBillableHours), base };
+}
+
+export function capacitySplitLabel(billableHours: number, partialHours: number, nonBillableHours: number, capacityHours: number): string {
+  const p = capacitySplitPercents(billableHours, partialHours, nonBillableHours, capacityHours);
+  return [
+    { hours: billableHours, text: `${p.billable}% billable` },
+    { hours: partialHours, text: `${p.partial}% partial` },
+    { hours: nonBillableHours, text: `${p.nonBillable}% non-billable` },
+  ]
+    .filter((x) => x.hours > 0)
+    .map((x) => x.text.replace(/ /g, ' ').replace(/-/g, '‑'))
+    .join(' · ');
+}

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { TeamComplianceRowDto } from '../../api/types';
 import styles from './NotifyNotStartedDialog.module.css';
 
@@ -6,13 +6,25 @@ interface Props {
   weekLabel: string;
   people: TeamComplianceRowDto[];
   isSending: boolean;
-  onConfirm: () => void;
+  /** SELECT (Dec 2026): called with only the ticked employees' codes. */
+  onConfirm: (employeeCodes: string[]) => void;
   onCancel: () => void;
 }
 
 /** NOTIFY NOT STARTED (Dec 2026): confirmation box listing everyone who will
  * get the email, before the admin sends it. */
 export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm, onCancel }: Props) {
+  // SELECT (Dec 2026): everyone is ticked to start with; untick anyone who
+  // should not get the email. Only ticked people are emailed.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(people.map((p) => p.employeeCode)));
+  const allTicked = selected.size === people.length;
+  const toggle = (code: string) => setSelected((s) => {
+    const next = new Set(s);
+    if (next.has(code)) next.delete(code); else next.add(code);
+    return next;
+  });
+  const toggleAll = () => setSelected(allTicked ? new Set() : new Set(people.map((p) => p.employeeCode)));
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !isSending) { e.preventDefault(); e.stopPropagation(); onCancel(); } };
     document.addEventListener('keydown', onKey, true);
@@ -31,27 +43,42 @@ export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm
           <div>
             <h3 id="notifyTitle" className={styles.title}>Notify Not Started employees</h3>
             <p className={styles.message}>
-              The following <b>{people.length}</b> employee{people.length === 1 ? '' : 's'} will get an email that their timesheet
-              for <b>{weekLabel}</b> is <b>Not Started</b>.
+              Tick the employees who should get an email that their timesheet for <b>{weekLabel}</b> is <b>Not Started</b>.
+              {' '}<b>{selected.size}</b> of {people.length} selected.
             </p>
           </div>
         </div>
 
         <div className={styles.list}>
-          <div className={`${styles.item} ${styles.listHead}`}><span>Employee</span><span>Code</span><span>Department</span></div>
+          <label className={`${styles.item} ${styles.listHead}`}>
+            <input
+              type="checkbox"
+              checked={allTicked}
+              ref={(el) => { if (el) el.indeterminate = selected.size > 0 && !allTicked; }}
+              onChange={toggleAll}
+              aria-label="Select all"
+            />
+            <span>Employee</span><span>Code</span><span>Department</span>
+          </label>
           {people.map((p) => (
-            <div key={p.employeeCode} className={styles.item}>
+            <label key={p.employeeCode} className={`${styles.item} ${selected.has(p.employeeCode) ? '' : styles.unticked}`}>
+              <input type="checkbox" checked={selected.has(p.employeeCode)} onChange={() => toggle(p.employeeCode)} aria-label={`Select ${p.fullName}`} />
               <span className={styles.name}>{p.fullName}</span>
               <span className={styles.muted}>{p.employeeCode}</span>
               <span className={styles.muted}>{p.departmentName}</span>
-            </div>
+            </label>
           ))}
         </div>
 
         <div className={styles.buttons}>
           <button type="button" className={styles.btn} onClick={onCancel} disabled={isSending} autoFocus>Cancel</button>
-          <button type="button" className={`${styles.btn} ${styles.primary}`} onClick={onConfirm} disabled={isSending}>
-            {isSending ? 'Sending…' : `Send email to ${people.length}`}
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.primary}`}
+            onClick={() => onConfirm(people.filter((p) => selected.has(p.employeeCode)).map((p) => p.employeeCode))}
+            disabled={isSending || selected.size === 0}
+          >
+            {isSending ? 'Sending…' : `Send email to ${selected.size}`}
           </button>
         </div>
       </div>

@@ -75,9 +75,12 @@
 .head { display: flex; gap: 14px; }
 .icon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--oxideTint); color: var(--link); display: flex; align-items: center; justify-content: center; }
 .list { margin-top: 14px; border: 1px solid var(--rule); border-radius: 6px; overflow-y: auto; max-height: 320px; }
-.item { display: grid; grid-template-columns: 1fr 90px 150px; gap: 10px; padding: 7px 12px; font-size: var(--fs-sm); border-top: 1px solid var(--rule); color: var(--ink); }
+.item { display: grid; grid-template-columns: 18px 1fr 90px 150px; align-items: center; cursor: pointer; gap: 10px; padding: 7px 12px; font-size: var(--fs-sm); border-top: 1px solid var(--rule); color: var(--ink); }
 .item:first-child { border-top: 0; }
 .listHead { position: sticky; top: 0; background: var(--paperAlt); color: var(--slate); font-weight: 500; }
 .name { font-weight: 600; }
 .muted { color: var(--slate); overflow-wrap: anywhere; }
 .btn:disabled { opacity: .55; cursor: default; }
+.item input { margin: 0; width: 15px; height: 15px; accent-color: var(--oxide); cursor: pointer; }
+.unticked { color: var(--slate2); }
+.unticked .name { font-weight: 400; }

@@ -14,7 +14,7 @@ import queueStyles from '../components/approvals/ApprovalQueue.module.css';
 import { Icon } from '../components/ui/Icon';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './TeamCompliance.module.css';
-import { billableSplitLabel } from '../lib/billableSplit';
+import { capacitySplitLabel, capacitySplitPercents } from '../lib/billableSplit';
 import { WEEK_STATUS_LABELS } from '../types/meridian';
 import { useSession } from '../session/SessionContext';
 import { useUI } from '../components/ui/UIProvider';
@@ -71,9 +71,12 @@ function TeamComplianceRow({ row, weekStart }: TeamComplianceRowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { data: detail, isLoading: isDetailLoading } = useWeekDetail(row.employeeCode, weekStart, isOpen);
 
-  const pctBill = row.totalHours ? Math.round((row.billableHours / row.totalHours) * 100) : 0;
-  const pctPartial = row.totalHours ? Math.round((row.partialBillableHours / row.totalHours) * 100) : 0;
-  const pctNon = Math.max(0, 100 - pctBill - pctPartial);
+  // CAPACITY SPLIT (Dec 2026): bar and label are shares of the week's capacity
+  // (20 h billable of 40 h = 50% billable); the empty part is not logged yet.
+  const split = capacitySplitPercents(row.billableHours, row.partialBillableHours, row.nonBillableHours, row.capacityHours);
+  const pctBill = split.billable;
+  const pctPartial = split.partial;
+  const pctNon = split.nonBillable;
   const initials = row.fullName.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
   return (
@@ -125,7 +128,13 @@ function TeamComplianceRow({ row, weekStart }: TeamComplianceRowProps) {
                 <i style={{ width: `${pctPartial}%`, background: 'var(--partial)', display: 'block', height: '100%' }} />
                 <i style={{ width: `${pctNon}%`, background: 'var(--nonbill)', display: 'block', height: '100%' }} />
               </div>
-              <div className="num" style={{ fontSize: 'var(--fs-2xs)', color: 'var(--slate)', marginTop: 2 }}>{billableSplitLabel(row.billableHours, row.partialBillableHours, row.nonBillableHours)}</div>
+              <div
+                className="num"
+                style={{ fontSize: 'var(--fs-2xs)', color: 'var(--slate)', marginTop: 2 }}
+                title={`Of the ${split.base.toFixed(0)} h week: ${row.billableHours} h billable, ${row.partialBillableHours} h partial, ${row.nonBillableHours} h non-billable${row.totalHours < split.base ? `, ${(split.base - row.totalHours).toFixed(1)} h not logged` : ''}.`}
+              >
+                {capacitySplitLabel(row.billableHours, row.partialBillableHours, row.nonBillableHours, row.capacityHours)}
+              </div>
             </>
           ) : <span style={{ color: 'var(--slate2)' }}>-</span>}
         </td>
@@ -173,10 +182,11 @@ export function TeamCompliancePage() {
   const notStartedRows = (rows ?? []).filter((r) => r.status === 'NotStarted');
   const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const weekLabel = `${fmt(days[0])} – ${fmt(days[6])}`;
-  async function handleSendNotify() {
+  async function handleSendNotify(employeeCodes: string[]) {
     setIsSending(true);
     try {
-      const result = await teamApi.notifyNotStarted(weekStart, notStartedRows.map((r) => r.employeeCode));
+      // SELECT (Dec 2026): only the people ticked in the confirmation box.
+      const result = await teamApi.notifyNotStarted(weekStart, employeeCodes);
       setIsNotifyOpen(false);
       const notSent = result.items.filter((i) => i.status !== 'Sent');
       if (notSent.length === 0) {
