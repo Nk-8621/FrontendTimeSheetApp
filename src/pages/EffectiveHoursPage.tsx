@@ -50,13 +50,14 @@ interface RowStats {
 /** WEEKLY (Dec 2026): HR gives one Keka total per employee per week, so the
  * week's totals are compared; leave comes from the timesheet. */
 function statsFor(row: EffectiveHoursRowDto): RowStats {
-  const timesheet = row.days.reduce((s, d) => s + d.timesheetHours, 0);
-  const leaveDays = row.days.reduce((s, d) => s + (d.dayType === 'L' ? 1 : d.dayType === 'LH' ? 0.5 : 0), 0);
-  const workingDays = row.days.filter((d) => ['W', 'WFH', 'OD', 'LH'].includes(d.dayType ?? 'W')).length;
-  if (row.effectiveHours === null) {
+  const timesheet = (row.days ?? []).reduce((s, d) => s + (d.timesheetHours ?? 0), 0);
+  const leaveDays = (row.days ?? []).reduce((s, d) => s + (d.dayType === 'L' ? 1 : d.dayType === 'LH' ? 0.5 : 0), 0);
+  const workingDays = (row.days ?? []).filter((d) => ['W', 'WFH', 'OD', 'LH'].includes(d.dayType ?? 'W')).length;
+  // == null also catches an older API that doesn't send the weekly total yet, so the page never crashes.
+  if (row.effectiveHours == null) {
     return { row, hasKeka: false, keka: 0, timesheet, difference: 0, pct: null, status: 'none', leaveDays, workingDays };
   }
-  const keka = row.effectiveHours;
+  const keka = Number(row.effectiveHours);
   const pct = keka > 0 ? Math.round((timesheet / keka) * 100) : null;
   const difference = Math.round((keka - timesheet) * 100) / 100;
   const status: Status = difference > 0 ? 'extra' : difference < 0 ? 'mismatch' : 'matched';
@@ -308,7 +309,8 @@ export function EffectiveHoursPage() {
                           <table className={styles.dayTable}>
                             <thead><tr><th>Date</th><th>Day</th><th style={{ textAlign: 'right' }}>Timesheet hours</th></tr></thead>
                             <tbody>
-                              {s.row.days.map((d) => (
+                              {/* Week-offs are hidden unless hours were logged on them. */}
+                              {s.row.days.filter((d) => d.dayType !== 'O' || d.timesheetHours > 0).map((d) => (
                                 <tr key={d.date}>
                                   <td>{fmtDay(d.date)}</td>
                                   <td>
