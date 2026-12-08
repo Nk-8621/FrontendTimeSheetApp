@@ -4,10 +4,8 @@ import { ApiError, http } from './httpClient';
 /** EFFECTIVE HOURS (Dec 2026): Master Data > Effective Hours. */
 export interface EffectiveHoursDayDto {
   date: string;
-  /** null = no Keka row for this person on this day. */
-  effectiveHours: number | null;
   timesheetHours: number;
-  /** LEAVE DAYS (Dec 2026): W, WFH, OD, L (leave), LH (half-day leave), H (holiday), O (week-off). */
+  /** W, WFH, OD, L (leave), LH (half-day leave), H (holiday), O (week-off). */
   dayType?: string;
 }
 export interface EffectiveHoursRowDto {
@@ -15,7 +13,9 @@ export interface EffectiveHoursRowDto {
   fullName: string;
   designation: string;
   departmentName: string;
-  /** Every day of the chosen range, in date order. */
+  /** WEEKLY (Dec 2026): the week's Keka total from HR's file; null = not uploaded for this person. */
+  effectiveHours: number | null;
+  /** Every day of the week, in date order. */
   days: EffectiveHoursDayDto[];
 }
 export interface EffectiveHoursUploadInfoDto { fileName: string; fromDate: string; toDate: string; rowCount: number; uploadedBy: string; uploadedAt: string }
