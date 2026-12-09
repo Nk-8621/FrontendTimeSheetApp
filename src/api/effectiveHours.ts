@@ -7,6 +7,8 @@ export interface EffectiveHoursDayDto {
   timesheetHours: number;
   /** W, WFH, OD, L (leave), LH (half-day leave), H (holiday), O (week-off). */
   dayType?: string;
+  /** Hours the timesheet needs that day (8, 4 for half-day leave, 0 for leave / holiday / week-off). */
+  capacityHours?: number;
 }
 export interface EffectiveHoursRowDto {
   employeeCode: string;

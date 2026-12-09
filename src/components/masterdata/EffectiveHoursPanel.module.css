@@ -10,7 +10,6 @@
 .errorsHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .errors ul { margin: 6px 0 0; padding-left: 18px; max-height: 160px; overflow-y: auto; }
 
-.donutWrap { display: flex; align-items: center; gap: 8px; }
 .pct { font-weight: 700; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .pctNone { color: var(--slate2); font-weight: 600; }
 
@@ -44,3 +43,12 @@
 .historyNote { margin-top: 12px; font-size: var(--fs-xs); color: var(--slate); }
 .leaveTag { margin-left: 8px; padding: 0 6px; border-radius: 999px; background: repeating-linear-gradient(45deg, var(--leaveA) 0 4px, var(--leaveB) 4px 8px); color: var(--ink2); font-size: var(--fs-2xs); font-weight: 600; }
 .dayTotal td { font-weight: 600; border-bottom: 0; }
+.vbars { display: inline-flex; flex-direction: column; padding-left: 20px; cursor: help; }
+.vplot { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 40px; padding: 0 5px; border-bottom: 1px solid var(--rule); }
+.vline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--rule); }
+.vline span { position: absolute; right: calc(100% + 4px); top: -6px; font-size: 9px; color: var(--slate); }
+.vcol { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; width: 22px; }
+.vcol em { font-style: normal; font-size: 10px; font-weight: 600; color: var(--ink); line-height: 1; margin-bottom: 2px; white-space: nowrap; }
+.vcol b { display: block; width: 18px; border-radius: 3px 3px 0 0; }
+.vlab { display: flex; gap: 8px; padding: 0 5px; margin-top: 2px; font-size: 9.5px; color: var(--slate); }
+.vlab span { width: 22px; text-align: center; }

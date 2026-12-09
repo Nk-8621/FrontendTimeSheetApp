@@ -21,63 +21,86 @@ import styles from '../components/masterdata/EffectiveHoursPanel.module.css';
  * are compared. Difference = timesheet - Keka: minus = less logged, plus =
  * extra hours. Every label explains itself on hover.
  */
-// KEKA STATUS (Dec 2026): Keka is the actual (biometric) record, so
-// Difference = Keka hours - Timesheet hours:
-//   plus  -> Extra hours (present longer in Keka than logged)
-//   minus -> Hours mismatched (logged more than Keka shows)
-//   0     -> Matched (exactly, for now - no tolerance yet)
-type Status = 'matched' | 'extra' | 'mismatch' | 'none';
+// KEKA STATUS (Dec 2026): Keka is the actual (biometric) record.
+// Difference = Keka hours - Timesheet hours.
+type Status = 'matched' | 'mismatch' | 'less' | 'extra' | 'notLogged' | 'none';
 const STATUS: Record<Status, { label: string; tip: string; color: string }> = {
   matched: { label: 'Matched', tip: 'Keka hours and timesheet hours are the same for the week.', color: 'var(--verd)' },
-  extra: { label: 'Extra hours', tip: 'Keka shows more hours than the timesheet (positive difference): present longer than logged.', color: '#6941C6' },
-  mismatch: { label: 'Hours mismatched', tip: 'The timesheet has more hours than Keka shows (negative difference): logged more than the biometric record.', color: 'var(--clay)' },
+  mismatch: { label: 'Hours mismatch', tip: 'Keka hours are less than the timesheet hours: logged more than the biometric record shows.', color: 'var(--clay)' },
+  less: { label: 'Less hours logged', tip: 'Timesheet hours are less than Keka, and the timesheet is not complete for the week yet.', color: 'var(--amber)' },
+  extra: { label: 'Extra hours', tip: 'The timesheet is complete for the week (e.g. 40 h) and Keka still shows more hours: time spent beyond the logged week.', color: '#6941C6' },
+  notLogged: { label: 'Not logged', tip: 'Keka has hours for the week but nothing is logged in the timesheet.', color: 'var(--ink2)' },
   none: { label: 'No Keka data', tip: 'No Keka hours uploaded for this person for this week, so there is nothing to compare.', color: 'var(--slate2)' },
 };
+
+/** Bars: Keka out of 45 h and timesheet out of 40 h in a normal week; both
+ * shrink by the same share when leave / holidays lower the week's capacity. */
+const KEKA_MAX_PER_TIMESHEET_HOUR = 45 / 40;
 
 interface RowStats {
   row: EffectiveHoursRowDto;
   hasKeka: boolean;
   keka: number;       // the week's Keka total from HR's file
   timesheet: number;  // the week's timesheet total (leave days count as 0)
-  /** Keka - Timesheet: plus = extra hours, minus = hours mismatched. */
+  capacity: number;   // hours the timesheet needs this week (40, less with leave / holidays)
+  /** Keka - Timesheet. */
   difference: number;
-  pct: number | null;
   status: Status;
   leaveDays: number;  // full days = 1, half days = 0.5 (from the timesheet)
-  workingDays: number;
 }
+
+const dayCapacity = (d: { dayType?: string; capacityHours?: number }) =>
+  d.capacityHours ?? (['W', 'WFH', 'OD'].includes(d.dayType ?? 'W') ? 8 : d.dayType === 'LH' ? 4 : 0);
 
 /** WEEKLY (Dec 2026): HR gives one Keka total per employee per week, so the
  * week's totals are compared; leave comes from the timesheet. */
 function statsFor(row: EffectiveHoursRowDto): RowStats {
-  const timesheet = (row.days ?? []).reduce((s, d) => s + (d.timesheetHours ?? 0), 0);
-  const leaveDays = (row.days ?? []).reduce((s, d) => s + (d.dayType === 'L' ? 1 : d.dayType === 'LH' ? 0.5 : 0), 0);
-  const workingDays = (row.days ?? []).filter((d) => ['W', 'WFH', 'OD', 'LH'].includes(d.dayType ?? 'W')).length;
+  const days = row.days ?? [];
+  const timesheet = days.reduce((s, d) => s + (d.timesheetHours ?? 0), 0);
+  const capacity = days.reduce((s, d) => s + dayCapacity(d), 0);
+  const leaveDays = days.reduce((s, d) => s + (d.dayType === 'L' ? 1 : d.dayType === 'LH' ? 0.5 : 0), 0);
   // == null also catches an older API that doesn't send the weekly total yet, so the page never crashes.
   if (row.effectiveHours == null) {
-    return { row, hasKeka: false, keka: 0, timesheet, difference: 0, pct: null, status: 'none', leaveDays, workingDays };
+    return { row, hasKeka: false, keka: 0, timesheet, capacity, difference: 0, status: 'none', leaveDays };
   }
   const keka = Number(row.effectiveHours);
-  const pct = keka > 0 ? Math.round((timesheet / keka) * 100) : null;
   const difference = Math.round((keka - timesheet) * 100) / 100;
-  const status: Status = difference > 0 ? 'extra' : difference < 0 ? 'mismatch' : 'matched';
-  return { row, hasKeka: true, keka, timesheet, difference, pct, status, leaveDays, workingDays };
+  let status: Status;
+  if (difference === 0) status = 'matched';
+  else if (difference < 0) status = 'mismatch';
+  else if (timesheet === 0) status = 'notLogged';
+  else if (timesheet >= capacity) status = 'extra';
+  else status = 'less';
+  return { row, hasKeka: true, keka, timesheet, capacity, difference, status, leaveDays };
 }
 
-function Donut({ pct, color }: { pct: number | null; color: string }) {
-  const r = 15;
-  const c = 2 * Math.PI * r;
-  const filled = pct === null ? 0 : (Math.min(pct, 100) / 100) * c;
+/** Two small bars: Keka hours (of 45 h) and timesheet hours (of 40 h). */
+function HoursBars({ s }: { s: RowStats }) {
+  const tsMax = s.capacity || 40;
+  const kekaMax = tsMax * KEKA_MAX_PER_TIMESHEET_HOUR;
+  const pct = (v: number, max: number) => (max > 0 ? Math.round((v / max) * 100) : 0);
+  const kPct = pct(s.keka, kekaMax);
+  const tPct = pct(s.timesheet, tsMax);
+  const tip = (
+    <>
+      <div>Keka: <b>{h1(s.keka)} h</b> of {h1(kekaMax)} h available ({kPct}%)</div>
+      <div>Timesheet: <b>{h1(s.timesheet)} h</b> of {h1(tsMax)} h available ({tPct}%)</div>
+    </>
+  );
   return (
-    <div className={styles.donutWrap}>
-      <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r={r} fill="none" stroke="var(--rule)" strokeWidth="6" />
-        {filled > 0 && <circle cx="20" cy="20" r={r} fill="none" stroke={color} strokeWidth="6" strokeDasharray={`${filled} ${c}`} strokeLinecap="round" transform="rotate(-90 20 20)" />}
-      </svg>
-      <span className={pct === null ? styles.pctNone : styles.pct} style={pct === null ? undefined : { color }}>{pct === null ? '–' : `${pct}%`}</span>
-    </div>
+    <HoverTip tip={tip}>
+      <div className={styles.vbars}>
+        <div className={styles.vplot}>
+          <div className={styles.vline} style={{ bottom: `${(tsMax / 48) * 100}%` }}><span>{tsMax}</span></div>
+          <div className={styles.vcol}><em>{s.hasKeka ? h1(s.keka) : '–'}</em><b style={{ height: `${s.hasKeka ? Math.max((Math.min(s.keka, 48) / 48) * 100, 3) : 0}%`, background: 'var(--link)' }} /></div>
+          <div className={styles.vcol}><em>{h1(s.timesheet)}</em><b style={{ height: `${Math.max((Math.min(s.timesheet, 48) / 48) * 100, 3)}%`, background: 'var(--verd)' }} /></div>
+        </div>
+        <div className={styles.vlab}><span>Keka</span><span>TS</span></div>
+      </div>
+    </HoverTip>
   );
 }
+
 
 const fmtDate = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 const fmtDay = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
@@ -163,13 +186,13 @@ export function EffectiveHoursPage() {
   const all = (report.data?.rows ?? []).map(statsFor);
   // Summary cards: whole list (department filter applies, search doesn't).
   const withKeka = all.filter((s) => s.hasKeka);
-  const totalKeka = withKeka.reduce((s, x) => s + x.keka, 0);
-  const totalTs = withKeka.reduce((s, x) => s + x.timesheet, 0);
-  const coverage = totalKeka > 0 ? Math.round((totalTs / totalKeka) * 100) : null;
   const matchedCount = withKeka.filter((x) => x.status === 'matched').length;
   const mismatchRows = withKeka.filter((x) => x.status === 'mismatch');
+  const lessRows = withKeka.filter((x) => x.status === 'less');
   const extraRows = withKeka.filter((x) => x.status === 'extra');
+  const notLoggedCount = withKeka.filter((x) => x.status === 'notLogged').length;
   const totalMismatch = mismatchRows.reduce((s, x) => s - x.difference, 0);
+  const totalLess = lessRows.reduce((s, x) => s + x.difference, 0);
   const totalExtra = extraRows.reduce((s, x) => s + x.difference, 0);
 
   const searchText = search.trim().toLowerCase();
@@ -219,13 +242,6 @@ export function EffectiveHoursPage() {
 
       {report.data && withKeka.length > 0 && (
         <div className={kpi.kpis}>
-          <HoverTip block tip="All timesheet hours ÷ all Keka hours, for the employees with Keka data this week.">
-            <div className={`${kpi.kpi} ${coverage !== null && coverage >= 90 ? kpi.g : coverage !== null && coverage >= 70 ? kpi.w : kpi.r}`}>
-              <div className={kpi.k}><span className={kpi.tile}><Icon name="halfCircle" /></span>Overall coverage</div>
-              <div className={kpi.v}>{coverage ?? '–'}<small>%</small></div>
-              <div className={kpi.d}>{h1(totalTs)} h logged of {h1(totalKeka)} h in Keka</div>
-            </div>
-          </HoverTip>
           <HoverTip block tip={STATUS.matched.tip}>
             <div className={`${kpi.kpi} ${kpi.g}`}>
               <div className={kpi.k}><span className={kpi.tile}><Icon name="checkCircle" /></span>Matched</div>
@@ -235,16 +251,30 @@ export function EffectiveHoursPage() {
           </HoverTip>
           <HoverTip block tip={`${STATUS.mismatch.tip} Added up for everyone.`}>
             <div className={`${kpi.kpi} ${kpi.r}`}>
-              <div className={kpi.k}><span className={kpi.tile}><Icon name="alert" /></span>Hours mismatched</div>
+              <div className={kpi.k}><span className={kpi.tile}><Icon name="alert" /></span>Hours mismatch</div>
               <div className={kpi.v}>{h1(totalMismatch)}<small> h</small></div>
-              <div className={kpi.d}>{mismatchRows.length} employee{mismatchRows.length === 1 ? '' : 's'} logged more than Keka</div>
+              <div className={kpi.d}>{mismatchRows.length} employee{mismatchRows.length === 1 ? '' : 's'}</div>
+            </div>
+          </HoverTip>
+          <HoverTip block tip={`${STATUS.less.tip} Added up for everyone.`}>
+            <div className={`${kpi.kpi} ${kpi.w}`}>
+              <div className={kpi.k}><span className={kpi.tile}><Icon name="clock" /></span>Less hours logged</div>
+              <div className={kpi.v}>{h1(totalLess)}<small> h</small></div>
+              <div className={kpi.d}>{lessRows.length} employee{lessRows.length === 1 ? '' : 's'}</div>
             </div>
           </HoverTip>
           <HoverTip block tip={`${STATUS.extra.tip} Added up for everyone.`}>
-            <div className={`${kpi.kpi} ${kpi.a}`}>
+            <div className={`${kpi.kpi} ${kpi.p}`}>
               <div className={kpi.k}><span className={kpi.tile}><Icon name="plus" /></span>Extra hours</div>
               <div className={kpi.v}>{h1(totalExtra)}<small> h</small></div>
-              <div className={kpi.d}>{extraRows.length} employee{extraRows.length === 1 ? '' : 's'} present longer than logged</div>
+              <div className={kpi.d}>{extraRows.length} employee{extraRows.length === 1 ? '' : 's'}</div>
+            </div>
+          </HoverTip>
+          <HoverTip block tip={STATUS.notLogged.tip}>
+            <div className={`${kpi.kpi} ${kpi.a}`}>
+              <div className={kpi.k}><span className={kpi.tile}><Icon name="inbox" /></span>Not logged</div>
+              <div className={kpi.v}>{notLoggedCount}</div>
+              <div className={kpi.d}>Keka hours but no timesheet</div>
             </div>
           </HoverTip>
         </div>
@@ -265,9 +295,9 @@ export function EffectiveHoursPage() {
                 <Th label="Leave days" tip="Leave taken this week, as marked in the timesheet (half-day leave = 0.5). Leave days have 0 timesheet hours." right />
                 <Th label="Keka hours" tip="The week's total effective hours from HR's Keka file." right />
                 <Th label="Timesheet hours" tip="The week's total hours logged in the timesheet. Leave days count as 0." right />
-                <Th label="Difference" tip="Keka hours − Timesheet hours. Plus (purple) = extra hours (present longer than logged). Minus (red) = hours mismatched (logged more than Keka)." right />
-                <Th label="Coverage" tip="Timesheet hours ÷ Keka hours. 100% = every Keka hour is in the timesheet." />
-                <Th label="Status" tip="From the Difference: Matched (0) · Extra hours (plus) · Hours mismatched (minus) · No Keka data. Hover a status for its meaning." />
+                <Th label="Difference" tip="Keka hours − Timesheet hours. Plus = Keka shows more than the timesheet; minus = the timesheet has more than Keka." right />
+                <Th label="Keka vs Timesheet" tip="Keka and timesheet hours side by side (0–48 h scale). The dashed line is the timesheet hours expected this week: 40, less with leave / holidays. Hover for the share of available hours (Keka out of 45 h, timesheet out of 40 h)." />
+                <Th label="Status" tip="Matched: same hours · Hours mismatch: Keka less than timesheet · Less hours logged: timesheet less than Keka, week not complete · Extra hours: week complete and Keka still more · Not logged: Keka hours, empty timesheet · No Keka data. Hover a status for its meaning." />
               </tr>
             </thead>
             <tbody>
@@ -295,7 +325,7 @@ export function EffectiveHoursPage() {
                       <td className="num" style={{ textAlign: 'right', color: !s.hasKeka ? 'var(--slate2)' : STATUS[s.status].color }}>
                         {s.hasKeka ? fmtDiff(s.difference) : '–'}
                       </td>
-                      <td><Donut pct={s.pct} color={st.color} /></td>
+                      <td><HoursBars s={s} /></td>
                       <td>
                         <HoverTip tip={st.tip}>
                           <span className={styles.status} style={{ color: st.color, borderColor: st.color }}><i style={{ background: st.color }} />{st.label}</span>
