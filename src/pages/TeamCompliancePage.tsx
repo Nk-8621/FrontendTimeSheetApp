@@ -19,6 +19,8 @@ import { WEEK_STATUS_LABELS } from '../types/meridian';
 import { useSession } from '../session/SessionContext';
 import { useUI } from '../components/ui/UIProvider';
 import { NotifyNotStartedDialog } from '../components/team/NotifyNotStartedDialog';
+import { NotifyApproversDialog } from '../components/team/NotifyApproversDialog';
+import type { PendingLevel1ApproverDto } from '../api/team';
 import { teamApi } from '../api/team';
 import { ApiError } from '../api/httpClient';
 
@@ -164,6 +166,10 @@ export function TeamCompliancePage() {
   const { isAdmin } = useSession();
   const { toast } = useUI();
   const [isNotifyOpen, setIsNotifyOpen] = useState(false);
+  // NOTIFY DRAFT / LEVEL 1 APPROVERS (Dec 2026): which Notify the dialog is for.
+  const [notifyKind, setNotifyKind] = useState<'NotStarted' | 'Draft'>('NotStarted');
+  const [isApproversOpen, setIsApproversOpen] = useState(false);
+  const [pendingApprovers, setPendingApprovers] = useState<PendingLevel1ApproverDto[] | null>(null);
   const [isSending, setIsSending] = useState(false);
 
   const shiftWeek = (direction: -1 | 1) => setWeekStart((w) => addDays(w, direction * 7));
@@ -181,19 +187,54 @@ export function TeamCompliancePage() {
       .some((v) => v?.toLowerCase().includes(searchText))));
   // NEVER NOTIFY (Dec 2026): people on the backend's exclude list are not offered.
   const notStartedRows = (rows ?? []).filter((r) => r.status === 'NotStarted' && !r.excludedFromNotify);
+  const draftRows = (rows ?? []).filter((r) => r.status === 'Draft' && !r.excludedFromNotify);
+  const pendingL1Count = (rows ?? []).filter((r) => r.status === 'PendingL1').length;
+  const notifyButtonShown = isAdmin && (statusFilter === 'NotStarted' || statusFilter === 'Draft' || statusFilter === 'PendingL1');
   const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const weekLabel = `${fmt(days[0])} – ${fmt(days[6])}`;
   async function handleSendNotify(employeeCodes: string[]) {
     setIsSending(true);
     try {
       // SELECT (Dec 2026): only the people ticked in the confirmation box.
-      const result = await teamApi.notifyNotStarted(weekStart, employeeCodes);
+      const result = notifyKind === 'Draft'
+        ? await teamApi.notifyDraft(weekStart, employeeCodes)
+        : await teamApi.notifyNotStarted(weekStart, employeeCodes);
       setIsNotifyOpen(false);
       const notSent = result.items.filter((i) => i.status !== 'Sent');
       if (notSent.length === 0) {
         toast(`Email sent to ${result.sentCount} employee${result.sentCount === 1 ? '' : 's'}.`, 'ok');
       } else {
-        const reason: Record<string, string> = { Failed: 'failed', NoEmail: 'no email address', NotInTestGroup: 'not in test group', NoLongerNotStarted: 'already started', Excluded: 'on the never-notify list' };
+        const reason: Record<string, string> = { Failed: 'failed', NoEmail: 'no email address', NotInTestGroup: 'not in test group', NoLongerNotStarted: 'already started', NoLongerDraft: 'already submitted', Excluded: 'on the never-notify list' };
+        const names = notSent.map((i) => `${i.fullName} (${reason[i.status] ?? i.status})`).join(', ');
+        toast(`Email sent to ${result.sentCount}. Not sent: ${names}`, result.sentCount > 0 ? 'ok' : 'bad');
+      }
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Could not send the emails.', 'bad');
+    } finally {
+      setIsSending(false);
+    }
+  }
+  // NOTIFY LEVEL 1 APPROVERS (Dec 2026)
+  async function openApprovers() {
+    setPendingApprovers(null);
+    setIsApproversOpen(true);
+    try {
+      setPendingApprovers(await teamApi.getPendingLevel1(weekStart));
+    } catch (err) {
+      setIsApproversOpen(false);
+      toast(err instanceof ApiError ? err.message : 'Could not load the Level 1 approvers.', 'bad');
+    }
+  }
+  async function handleSendApprovers(approverCodes: string[]) {
+    setIsSending(true);
+    try {
+      const result = await teamApi.notifyLevel1Approvers(weekStart, approverCodes);
+      setIsApproversOpen(false);
+      const notSent = result.items.filter((i) => i.status !== 'Sent');
+      if (notSent.length === 0) {
+        toast(`Email sent to ${result.sentCount} approver${result.sentCount === 1 ? '' : 's'}.`, 'ok');
+      } else {
+        const reason: Record<string, string> = { Failed: 'failed', NoEmail: 'no email address', NotInTestGroup: 'not in test group', NothingPending: 'nothing pending any more', Excluded: 'on the never-notify list' };
         const names = notSent.map((i) => `${i.fullName} (${reason[i.status] ?? i.status})`).join(', ');
         toast(`Email sent to ${result.sentCount}. Not sent: ${names}`, result.sentCount > 0 ? 'ok' : 'bad');
       }
@@ -285,20 +326,28 @@ export function TeamCompliancePage() {
                   aria-label="Search team members"
                 />
               </div>
-              {/* Shown only to admins, and only while the status filter is Not Started. */}
-              {isAdmin && statusFilter === 'NotStarted' && (
+              {/* Shown only to admins, and only while the status filter is Not Started, Draft or Pending L1. */}
+              {notifyButtonShown && (
                 <button
                   style={{ marginLeft: 'auto' }}
                   className={controls.btn}
-                  onClick={() => setIsNotifyOpen(true)}
-                  disabled={notStartedRows.length === 0}
-                  title="Email everyone whose timesheet for this week is Not Started"
+                  onClick={() => {
+                    if (statusFilter === 'PendingL1') { void openApprovers(); return; }
+                    setNotifyKind(statusFilter === 'Draft' ? 'Draft' : 'NotStarted');
+                    setIsNotifyOpen(true);
+                  }}
+                  disabled={statusFilter === 'PendingL1' ? pendingL1Count === 0 : (statusFilter === 'Draft' ? draftRows : notStartedRows).length === 0}
+                  title={statusFilter === 'PendingL1'
+                    ? 'Email each Level 1 approver about the timesheets waiting for their approval this week'
+                    : statusFilter === 'Draft'
+                      ? 'Email everyone whose timesheet for this week is still Draft (not submitted)'
+                      : 'Email everyone whose timesheet for this week is Not Started'}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" /></svg>
-                  Notify
+                  {statusFilter === 'PendingL1' ? 'Notify Level 1 approvers' : 'Notify'}
                 </button>
               )}
-              <button style={isAdmin && statusFilter === 'NotStarted' ? undefined : { marginLeft: 'auto' }} className={controls.btn} onClick={handleExportSummary} disabled={rows.length === 0}>
+              <button style={notifyButtonShown ? undefined : { marginLeft: 'auto' }} className={controls.btn} onClick={handleExportSummary} disabled={rows.length === 0}>
                 Download weekly summary (CSV)
               </button>
             </div>
@@ -385,10 +434,20 @@ export function TeamCompliancePage() {
       {isNotifyOpen && (
         <NotifyNotStartedDialog
           weekLabel={weekLabel}
-          people={notStartedRows}
+          people={notifyKind === 'Draft' ? draftRows : notStartedRows}
+          statusLabel={notifyKind === 'Draft' ? 'Draft' : 'Not Started'}
           isSending={isSending}
           onConfirm={handleSendNotify}
           onCancel={() => setIsNotifyOpen(false)}
+        />
+      )}
+      {isApproversOpen && (
+        <NotifyApproversDialog
+          weekLabel={weekLabel}
+          approvers={pendingApprovers}
+          isSending={isSending}
+          onConfirm={handleSendApprovers}
+          onCancel={() => setIsApproversOpen(false)}
         />
       )}
     </>

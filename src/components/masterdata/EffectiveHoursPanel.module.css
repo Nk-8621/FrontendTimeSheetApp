@@ -52,3 +52,8 @@
 .vcol b { display: block; width: 18px; border-radius: 3px 3px 0 0; }
 .vlab { display: flex; gap: 8px; padding: 0 5px; margin-top: 2px; font-size: 9.5px; color: var(--slate); }
 .vlab span { width: 22px; text-align: center; }
+
+/* STATUS FILTER (Dec 2026): same look as Team Compliance. */
+.statusHead { display: flex; align-items: center; gap: 8px; }
+.statusFilter { font: inherit; font-size: var(--fs-xs); font-weight: 500; color: var(--ink2); background: var(--paper, #fff); border: 1px solid var(--ruleStrong, #d0d5dd); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
+.statusFilter:focus { outline: 2px solid var(--link); outline-offset: 1px; }

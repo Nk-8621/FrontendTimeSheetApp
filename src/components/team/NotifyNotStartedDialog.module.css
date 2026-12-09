@@ -84,3 +84,8 @@
 .item input { margin: 0; width: 15px; height: 15px; accent-color: var(--oxide); cursor: pointer; }
 .unticked { color: var(--slate2); }
 .unticked .name { font-weight: 400; }
+
+/* NOTIFY LEVEL 1 APPROVERS (Dec 2026) */
+.approverItem { grid-template-columns: 18px 1fr 110px 150px; }
+.countPill { display: inline-block; min-width: 22px; text-align: center; padding: 0 7px; border-radius: 999px; background: var(--amberTint, #fff4e5); color: var(--amberInk, #b54708); font-weight: 700; }
+.listNote { padding: 12px; font-size: var(--fs-sm); color: var(--slate); }

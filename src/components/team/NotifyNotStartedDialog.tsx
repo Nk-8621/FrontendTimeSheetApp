@@ -9,11 +9,13 @@ interface Props {
   /** SELECT (Dec 2026): called with only the ticked employees' codes. */
   onConfirm: (employeeCodes: string[]) => void;
   onCancel: () => void;
+  /** NOTIFY DRAFT (Dec 2026): which status the email is about. Default "Not Started". */
+  statusLabel?: string;
 }
 
 /** NOTIFY NOT STARTED (Dec 2026): confirmation box listing everyone who will
  * get the email, before the admin sends it. */
-export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm, onCancel }: Props) {
+export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm, onCancel, statusLabel = 'Not Started' }: Props) {
   // SELECT (Dec 2026): everyone is ticked to start with; untick anyone who
   // should not get the email. Only ticked people are emailed.
   const [selected, setSelected] = useState<Set<string>>(() => new Set(people.map((p) => p.employeeCode)));
@@ -41,9 +43,9 @@ export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm
             </svg>
           </div>
           <div>
-            <h3 id="notifyTitle" className={styles.title}>Notify Not Started employees</h3>
+            <h3 id="notifyTitle" className={styles.title}>Notify {statusLabel} employees</h3>
             <p className={styles.message}>
-              Tick the employees who should get an email that their timesheet for <b>{weekLabel}</b> is <b>Not Started</b>.
+              Tick the employees who should get an email that their timesheet for <b>{weekLabel}</b> is <b>{statusLabel}</b>{statusLabel === 'Draft' ? ' and not submitted' : ''}.
               {' '}<b>{selected.size}</b> of {people.length} selected.
             </p>
           </div>

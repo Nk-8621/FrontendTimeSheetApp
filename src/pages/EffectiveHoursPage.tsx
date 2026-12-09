@@ -23,13 +23,14 @@ import styles from '../components/masterdata/EffectiveHoursPanel.module.css';
  */
 // KEKA STATUS (Dec 2026): Keka is the actual (biometric) record.
 // Difference = Keka hours - Timesheet hours.
-type Status = 'matched' | 'mismatch' | 'less' | 'extra' | 'notLogged' | 'none';
+type Status = 'matched' | 'mismatch' | 'less' | 'extra' | 'notLogged' | 'nothingLogged' | 'none';
 const STATUS: Record<Status, { label: string; tip: string; color: string }> = {
   matched: { label: 'Matched', tip: 'Keka hours and timesheet hours are the same for the week.', color: 'var(--verd)' },
   mismatch: { label: 'Hours mismatch', tip: 'Keka hours are less than the timesheet hours: logged more than the biometric record shows.', color: 'var(--clay)' },
   less: { label: 'Less hours logged', tip: 'Timesheet hours are less than Keka, and the timesheet is not complete for the week yet.', color: 'var(--amber)' },
   extra: { label: 'Extra hours', tip: 'The timesheet is complete for the week (e.g. 40 h) and Keka still shows more hours: time spent beyond the logged week.', color: '#6941C6' },
   notLogged: { label: 'Not logged', tip: 'Keka has hours for the week but nothing is logged in the timesheet.', color: 'var(--ink2)' },
+  nothingLogged: { label: 'Nothing logged', tip: '0 Keka hours, 0 Timesheet hours', color: 'var(--slate)' },
   none: { label: 'No Keka data', tip: 'No Keka hours uploaded for this person for this week, so there is nothing to compare.', color: 'var(--slate2)' },
 };
 
@@ -66,7 +67,9 @@ function statsFor(row: EffectiveHoursRowDto): RowStats {
   const keka = Number(row.effectiveHours);
   const difference = Math.round((keka - timesheet) * 100) / 100;
   let status: Status;
-  if (difference === 0) status = 'matched';
+  // NOTHING LOGGED (Dec 2026): 0 h in Keka and 0 h in the timesheet is not a match.
+  if (keka === 0 && timesheet === 0) status = 'nothingLogged';
+  else if (difference === 0) status = 'matched';
   else if (difference < 0) status = 'mismatch';
   else if (timesheet === 0) status = 'notLogged';
   else if (timesheet >= capacity) status = 'extra';
@@ -130,6 +133,7 @@ export function EffectiveHoursPage() {
   const to = addDays(weekStart, 6);
   const [departmentId, setDepartmentId] = useState<number | ''>('');
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<Status | ''>(''); // '' = all statuses
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -196,8 +200,11 @@ export function EffectiveHoursPage() {
   const totalExtra = extraRows.reduce((s, x) => s + x.difference, 0);
 
   const searchText = search.trim().toLowerCase();
-  const rows = all.filter((s) =>
+  const searched = all.filter((s) =>
     !searchText || [s.row.fullName, s.row.employeeCode, s.row.designation, s.row.departmentName].some((v) => v?.toLowerCase().includes(searchText)));
+  // STATUS FILTER (Dec 2026): dropdown beside the Status heading, counts follow the search.
+  const rows = searched.filter((s) => !statusFilter || s.status === statusFilter);
+  const statusCount = (k: Status) => searched.filter((s) => s.status === k).length;
   const uploads = report.data?.uploads ?? [];
   const COLS = 8;
 
@@ -297,14 +304,24 @@ export function EffectiveHoursPage() {
                 <Th label="Timesheet hours" tip="The week's total hours logged in the timesheet. Leave days count as 0." right />
                 <Th label="Difference" tip="Keka hours − Timesheet hours. Plus = Keka shows more than the timesheet; minus = the timesheet has more than Keka." right />
                 <Th label="Keka vs Timesheet" tip="Keka and timesheet hours side by side (0–48 h scale). The dashed line is the timesheet hours expected this week: 40, less with leave / holidays. Hover for the share of available hours (Keka out of 45 h, timesheet out of 40 h)." />
-                <Th label="Status" tip="Matched: same hours · Hours mismatch: Keka less than timesheet · Less hours logged: timesheet less than Keka, week not complete · Extra hours: week complete and Keka still more · Not logged: Keka hours, empty timesheet · No Keka data. Hover a status for its meaning." />
+                <th>
+                  <div className={styles.statusHead}>
+                    <HoverTip tip="Matched: same hours · Hours mismatch: Keka less than timesheet · Less hours logged: timesheet less than Keka, week not complete · Extra hours: week complete and Keka still more · Not logged: Keka hours, empty timesheet · Nothing logged: 0 h in both · No Keka data. Hover a status for its meaning."><span className={styles.thTip}>Status<span className={styles.infoDot}>i</span></span></HoverTip>
+                    <select className={styles.statusFilter} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as Status | '')} aria-label="Filter by status" title="Filter by status">
+                      <option value="">All ({searched.length})</option>
+                      {(Object.keys(STATUS) as Status[]).map((k) => (
+                        <option key={k} value={k}>{STATUS[k].label} ({statusCount(k)})</option>
+                      ))}
+                    </select>
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody>
               {report.isLoading && <tr><td colSpan={COLS} className={styles.empty}>Loading…</td></tr>}
               {report.isError && <tr><td colSpan={COLS} className={styles.empty}>Couldn't load effective hours{report.error instanceof ApiError ? ` - ${report.error.message}` : ''}.</td></tr>}
               {report.data && rows.length === 0 && (
-                <tr><td colSpan={COLS} className={styles.empty}>{searchText ? `No employees match "${search.trim()}".` : 'No employees found.'}</td></tr>
+                <tr><td colSpan={COLS} className={styles.empty}>{statusFilter || searchText ? `No employees match${statusFilter ? ` the status "${STATUS[statusFilter].label}"` : ''}${statusFilter && searchText ? ' and' : ''}${searchText ? ` "${search.trim()}"` : ''}.` : 'No employees found.'}</td></tr>
               )}
               {rows.map((s) => {
                 const st = STATUS[s.status];
