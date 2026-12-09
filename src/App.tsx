@@ -24,6 +24,7 @@ const MasterDataPage = lazy(() => import('./pages/MasterDataPage').then((m) => (
 const TeamCompliancePage = lazy(() => import('./pages/TeamCompliancePage').then((m) => ({ default: m.TeamCompliancePage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const EffectiveHoursPage = lazy(() => import('./pages/EffectiveHoursPage').then((m) => ({ default: m.EffectiveHoursPage }))); // EFFECTIVE HOURS (Dec 2026)
+const ResourceUtilisationPage = lazy(() => import('./pages/ResourceUtilisationPage').then((m) => ({ default: m.ResourceUtilisationPage }))); // RESOURCE UTILISATION (Dec 2026)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -123,6 +124,14 @@ function App() {
                       element={
                         <ProtectedRoute navKey="eff">
                           <EffectiveHoursPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="util"
+                      element={
+                        <ProtectedRoute navKey="util">
+                          <ResourceUtilisationPage />
                         </ProtectedRoute>
                       }
                     />

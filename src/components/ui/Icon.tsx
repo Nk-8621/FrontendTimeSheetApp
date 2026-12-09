@@ -87,6 +87,7 @@ export const PAGE_ICON: Record<string, string> = {
   team: 'team',
   rep: 'reports',
   eff: 'clock', // EFFECTIVE HOURS (Dec 2026)
+  util: 'target', // RESOURCE UTILISATION (Dec 2026)
   mast: 'database',
   notif: 'bell',
 };
