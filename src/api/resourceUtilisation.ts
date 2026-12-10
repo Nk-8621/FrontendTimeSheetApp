@@ -1,17 +1,24 @@
 import { http } from './httpClient';
 
-/** RESOURCE UTILISATION (Dec 2026). B = Billable, PB = Partial billable,
- * NB = Non-billable, OH = Overhead (HR, Finance and sales departments). */
-export type UtilStatus = 'B' | 'PB' | 'NB' | 'OH';
+/** RESOURCE UTILISATION (Dec 2026). Status from the type set on each project
+ * allocation: B = Billable, PB = Partial billable, NB = Non-billable,
+ * MX = Mixed (projects of different types), OH = Overhead (HR, Finance and
+ * sales departments), NA = Not allocated to any project. */
+export type UtilStatus = 'B' | 'PB' | 'NB' | 'MX' | 'OH' | 'NA';
+
+export interface UtilProjectDto {
+  projectName: string;
+  accountName: string;
+  /** Billable, PartialBillable or NonBillable - as set on the allocation. */
+  classification: string;
+}
 
 export interface UtilMonthDto {
   status: UtilStatus;
-  /** Where the status came from (only 'Timesheet' for now). */
   source: string;
-  billableHours: number;
-  partialHours: number;
-  nonBillableHours: number;
-  /** Accounts of the projects logged that month. */
+  /** The person's project allocations that month. */
+  projects: UtilProjectDto[];
+  /** Accounts of those projects. */
   clients: string[];
 }
 

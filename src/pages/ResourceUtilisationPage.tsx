@@ -11,25 +11,29 @@ import styles from '../components/insights/ResourceUtilisation.module.css';
 
 /**
  * RESOURCE UTILISATION (Dec 2026): Insights > Resource Utilisation (admins).
- * Each person gets one status per month from the timesheets: OH for overhead
- * departments (HR, Finance, sales), otherwise the classification with the most
- * hours logged that month (B / PB / NB). B / PB / NB percentages leave OH out.
+ * Each person gets one status per month from the type set on their project
+ * allocations: B / PB / NB when all their projects have that type, MX (Mixed)
+ * when the types differ, OH for overhead departments (HR, Finance, sales) and
+ * NA when not allocated to any project. Percentages leave OH and NA out.
  */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const STATUSES: UtilStatus[] = ['B', 'PB', 'NB', 'OH'];
-const LABEL: Record<UtilStatus, string> = { B: 'Billable', PB: 'Partial billable', NB: 'Non-billable', OH: 'Overhead' };
+const STATUSES: UtilStatus[] = ['B', 'PB', 'NB', 'MX', 'OH', 'NA'];
+const CLASS_LABEL: Record<string, string> = { Billable: 'Billable', PartialBillable: 'Partial billable', NonBillable: 'Non-billable' };
+const LABEL: Record<UtilStatus, string> = { B: 'Billable', PB: 'Partial billable', NB: 'Non-billable', MX: 'Mixed', OH: 'Overhead', NA: 'Not allocated' };
 const PAGE_SIZE = 20;
 
 type Counts = Record<UtilStatus, number> & { delivery: number; all: number };
 function count(statuses: (UtilStatus | undefined)[]): Counts {
-  const c = { B: 0, PB: 0, NB: 0, OH: 0 } as Counts;
+  const c = { B: 0, PB: 0, NB: 0, MX: 0, OH: 0, NA: 0 } as Counts;
   statuses.forEach((s) => { if (s) c[s] += 1; });
-  c.delivery = c.B + c.PB + c.NB;
-  c.all = c.delivery + c.OH;
+  // Delivery headcount = people on projects (overhead and not-allocated left out).
+  c.delivery = c.B + c.PB + c.NB + c.MX;
+  c.all = c.delivery + c.OH + c.NA;
   return c;
 }
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '–');
-const util = (c: Counts, w: number) => pct(c.B + w * c.PB, c.delivery);
+// Mixed counts like partial billable (they bill on part of their work).
+const util = (c: Counts, w: number) => pct(c.B + w * (c.PB + c.MX), c.delivery);
 const statusAt = (r: UtilRowDto, m: number) => r.months[m]?.status;
 
 export function ResourceUtilisationPage() {
@@ -61,21 +65,29 @@ export function ResourceUtilisationPage() {
 
   // Resource table: highest billable % first, 20 per page.
   const ranked = rows
-    .map((r) => { const c = ytd([r]); return { r, c, u: c.delivery ? (c.B + weight * c.PB) / c.delivery : -1 }; })
+    .map((r) => { const c = ytd([r]); return { r, c, u: c.delivery ? (c.B + weight * (c.PB + c.MX)) / c.delivery : -1 }; })
     .sort((a, b) => b.u - a.u || a.r.fullName.localeCompare(b.r.fullName));
   const pages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const pageRows = ranked.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const resetPage = () => setPage(1);
 
+  const CARD_TIP: Record<UtilStatus, string> = {
+    B: 'All of their project allocations are Billable.',
+    PB: 'All of their project allocations are Partial billable.',
+    NB: 'All of their project allocations are Non-billable.',
+    MX: 'Allocated to projects of different types (e.g. one Billable and one Non-billable). Hover a person\'s month to see the projects.',
+    OH: 'People in overhead departments (HR, Finance and the sales departments).',
+    NA: 'Not allocated to any project.',
+  };
   const card = (k: UtilStatus, cls: string, icon: Parameters<typeof Icon>[0]['name']) => {
-    const oh = k === 'OH';
+    const outside = k === 'OH' || k === 'NA';
     return (
-      <HoverTip block tip={oh ? 'People in overhead departments (HR, Finance and the sales departments). Share of all headcount.' : `${LABEL[k]} headcount for ${MONTHS[asOf]}. Share of delivery headcount (overhead left out).`}>
+      <HoverTip block tip={`${CARD_TIP[k]} ${outside ? 'Share of all headcount.' : 'Share of delivery headcount (overhead and not allocated left out).'}`}>
         <div className={`${kpi.kpi} ${cls}`}>
           <div className={kpi.k}><span className={kpi.tile}><Icon name={icon} /></span>{LABEL[k]}</div>
-          <div className={kpi.v}>{m[k]}<small> · {pct(m[k], oh ? m.all : m.delivery)}</small></div>
-          <div className={kpi.d}>YTD: {y[k]} person-months · {pct(y[k], oh ? y.all : y.delivery)}</div>
+          <div className={kpi.v}>{m[k]}<small> · {pct(m[k], outside ? m.all : m.delivery)}</small></div>
+          <div className={kpi.d}>YTD: {y[k]} person-months · {pct(y[k], outside ? y.all : y.delivery)}</div>
         </div>
       </HoverTip>
     );
@@ -83,7 +95,7 @@ export function ResourceUtilisationPage() {
 
   return (
     <>
-      <PageHeader title="Resource Utilisation" subtitle={`Billable, partial, non-billable and overhead headcount, ${year}.`} />
+      <PageHeader title="Resource Utilisation" subtitle={`Headcount by the billing type set on each person\'s project allocations, ${year}.`} />
       <div className="page-content">
         <div className={styles.filters}>
           <label>As-of month
@@ -114,14 +126,15 @@ export function ResourceUtilisationPage() {
             <input className={controls.textInput} type="search" value={search} onChange={(e) => { setSearch(e.target.value); resetPage(); }} placeholder="Name or employee code…" />
           </label>
         </div>
-        <p className={styles.sub}>{rows.length} resources · MTD is {MONTHS[asOf]} {year}, YTD is Jan to {MONTHS[asOf]}{noStatus > 0 ? ` · ${noStatus} with no status for ${MONTHS[asOf]}` : ''}.</p>
+        <p className={styles.sub}>{rows.length} resources · MTD is {MONTHS[asOf]} {year}, YTD is Jan to {MONTHS[asOf]} · <b>{m.NA}</b> not allocated to any project{noStatus > 0 ? ` · ${noStatus} not in the app yet in ${MONTHS[asOf]}` : ''}.</p>
 
         <div className={kpi.kpis}>
           {card('B', kpi.g, 'checkCircle')}
           {card('PB', kpi.p, 'halfCircle')}
           {card('NB', '', 'minusCircle')}
-          {card('OH', kpi.a, 'users')}
-          <HoverTip block tip="(Billable + weighted partial billable) ÷ delivery headcount. Overhead is left out.">
+          {card('MX', kpi.a, 'grid')}
+          {card('OH', '', 'users')}
+          <HoverTip block tip="(Billable + weighted partial billable and mixed) ÷ delivery headcount. Overhead and not allocated are left out.">
             <div className={`${kpi.kpi} ${kpi.w}`}>
               <div className={kpi.k}><span className={kpi.tile}><Icon name="target" /></span>Utilisation</div>
               <div className={kpi.v}>{util(m, weight)}</div>
@@ -194,7 +207,7 @@ export function ResourceUtilisationPage() {
         </div>
 
         <div className={styles.section}>
-          <div className={styles.sectionHead}><h2>Resource billability, year to date</h2><span className={styles.note}>Highest billable % first · hover a month for its hours</span></div>
+          <div className={styles.sectionHead}><h2>Resource billability, year to date</h2><span className={styles.note}>Highest billable % first · hover a month for the projects</span></div>
           <div className={md.card}>
             <div className={md.tableScroll}>
               <table className={md.plainTable}>
@@ -206,8 +219,8 @@ export function ResourceUtilisationPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {report.isLoading && <tr><td colSpan={9} className={styles.muted}>Loading…</td></tr>}
-                  {!report.isLoading && pageRows.length === 0 && <tr><td colSpan={9} className={styles.muted}>No resources match the filters.</td></tr>}
+                  {report.isLoading && <tr><td colSpan={11} className={styles.muted}>Loading…</td></tr>}
+                  {!report.isLoading && pageRows.length === 0 && <tr><td colSpan={11} className={styles.muted}>No resources match the filters.</td></tr>}
                   {pageRows.map(({ r, c, u }) => (
                     <tr key={r.employeeCode}>
                       <td><div className={styles.name}>{r.fullName}</div><div className={styles.muted}>{r.employeeCode}</div></td>
@@ -217,8 +230,8 @@ export function ResourceUtilisationPage() {
                         {r.months.slice(0, asOf + 1).map((x, i) => (
                           <Fragment key={i}>
                             <HoverTip tip={x
-                              ? <><div><b>{MONTHS[i]}</b>: {LABEL[x.status]}</div>{x.status !== 'OH' && <div>Billable {x.billableHours} h · Partial {x.partialHours} h · Non-billable {x.nonBillableHours} h</div>}{x.clients.length > 0 && <div>Client: {x.clients.join(', ')}</div>}</>
-                              : <><b>{MONTHS[i]}</b>: no hours logged</>}>
+                              ? <><div><b>{MONTHS[i]}</b>: {LABEL[x.status]}</div>{x.projects.map((p) => <div key={p.projectName}>{p.projectName} ({p.accountName}) – {CLASS_LABEL[p.classification] ?? p.classification}</div>)}</>
+                              : <><b>{MONTHS[i]}</b>: not in the app yet</>}>
                               <span className={`${styles.chip} ${x ? styles[x.status] : styles.blank}`}>{x?.status ?? '–'}</span>
                             </HoverTip>
                           </Fragment>

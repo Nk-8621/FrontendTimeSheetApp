@@ -22,7 +22,9 @@
 .B { background: var(--billable); }
 .PB { background: var(--partial); }
 .NB { background: var(--nonbill); }
+.MX { background: #0E9384; }
 .OH { background: #7A6FC4; }
+.NA { background: #D9DCE3; color: var(--slate) !important; }
 
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .mix { display: flex; height: 12px; min-width: 140px; border-radius: 3px; overflow: hidden; background: var(--rule); }
