@@ -27,7 +27,7 @@ interface WeekGridProps {
   onEditLine: (entryId: number) => void;
   onSubmit: () => void;
   canSubmit: boolean;
-  /** Short note beside a disabled Submit button, e.g. "2 working days not complete". */
+  /** Short note beside a disabled Submit button, e.g. "No hours logged yet". */
   submitBlockedReason?: string;
   /** Day-by-day list shown when hovering over that note. */
   submitBlockedDetails?: string;
@@ -369,7 +369,7 @@ export function WeekGrid({
                   className={`${controls.btn} ${controls.pri}`}
                   onClick={onSubmit}
                   disabled={!canSubmit}
-                  title={canSubmit ? undefined : 'Every working day must total exactly its available hours (8 h, or 4 h on a half-day leave) before you can submit'}
+                  title={canSubmit ? undefined : 'Log some hours for the week before you can submit'}
                 >
                   <Icon name="send" />
                   Submit

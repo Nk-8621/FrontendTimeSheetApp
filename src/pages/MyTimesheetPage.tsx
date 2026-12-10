@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/layout/PageHeader';
 import { WeekNav } from '../components/timesheet/WeekNav';
 import { StatusPill } from '../components/ui/StatusPill';
-import { DAY_NAMES, DAY_TYPE_REQUEST_STATUS_LABELS } from '../types/meridian';
+import { DAY_TYPE_REQUEST_STATUS_LABELS } from '../types/meridian';
 import { KpiStrip } from '../components/timesheet/KpiStrip';
 import { Banner } from '../components/timesheet/Banner';
 import { WeekGrid } from '../components/timesheet/WeekGrid';
@@ -19,7 +19,7 @@ import { useEmployee, useManager, useSkipManager } from '../hooks/api/useEmploye
 import { useApprovalMutations } from '../hooks/api/useApprovals';
 import { ApiError } from '../api/httpClient';
 import type { TimeEntryDto } from '../api/types';
-import { mondayOf, addDays, toISO, dayMonth, weekLabel } from '../lib/dates';
+import { mondayOf, addDays, toISO, weekLabel } from '../lib/dates';
 import { Icon } from '../components/ui/Icon';
 import { ReturnDetails } from '../components/ui/ReturnDetails';
 import { splitReturnReason } from '../lib/returnReason';
@@ -168,22 +168,14 @@ export function MyTimesheetPage() {
     });
   }
 
-  // Every working day must total exactly its capacity (non-working days
-  // aren't required to total anything). The grid shows a short count; the
-  // day-by-day detail appears when hovering over that note.
-  const unbalancedDays = week
-    ? week.dayTypes
-        .map((dt, dayIndex) => ({ dt, dayIndex, total: week.entries.reduce((sum, e) => sum + e.hoursByDay[dayIndex], 0) }))
-        .filter(({ dt, total }) => dt.capacityHours !== 0 && Math.abs(total - dt.capacityHours) > 0.001)
-    : [];
-  const canSubmit = Boolean(week) && unbalancedDays.length === 0;
+  // SUBMIT ANY HOURS (Dec 2026): management asked to drop the "every working day
+  // must be exactly 8 h" rule - Submit is enabled as soon as the week has any
+  // hours. Leads / admins follow up on short weeks themselves.
+  const weekTotal = week ? week.entries.reduce((sum, e) => sum + e.hoursByDay.reduce((a, h) => a + h, 0), 0) : 0;
+  const canSubmit = Boolean(week) && weekTotal > 0;
   const returnInfo = splitReturnReason(week?.week.rejectionReason);
-  const submitBlockedReason = unbalancedDays.length
-    ? `${unbalancedDays.length} working day${unbalancedDays.length > 1 ? 's' : ''} not complete`
-    : undefined;
-  const submitBlockedDetails = unbalancedDays
-    .map(({ dt, dayIndex, total }) => `${DAY_NAMES[dayIndex]} ${dayMonth(dt.date)}: ${Math.round(total * 100) / 100} of ${dt.capacityHours} h`)
-    .join('\n');
+  const submitBlockedReason = week && weekTotal <= 0 ? 'No hours logged yet' : undefined;
+  const submitBlockedDetails = undefined;
 
   return (
     <>
