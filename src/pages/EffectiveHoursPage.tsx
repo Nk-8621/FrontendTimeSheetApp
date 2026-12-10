@@ -344,9 +344,9 @@ export function EffectiveHoursPage() {
                       </td>
                       <td><HoursBars s={s} /></td>
                       <td>
-                        <HoverTip tip={st.tip}>
-                          <span className={styles.status} style={{ color: st.color, borderColor: st.color }}><i style={{ background: st.color }} />{st.label}</span>
-                        </HoverTip>
+                        {/* STATUS NOTE (Dec 2026): the meaning is written under the status instead of on hover. */}
+                        <span className={styles.status} style={{ color: st.color, borderColor: st.color, cursor: 'default' }}><i style={{ background: st.color }} />{st.label}</span>
+                        <div className={styles.statusNote}>{st.tip}</div>
                       </td>
                     </tr>
                     {isOpen && (
