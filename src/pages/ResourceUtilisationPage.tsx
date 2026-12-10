@@ -31,6 +31,18 @@ function count(statuses: (UtilStatus | undefined)[]): Counts {
   c.all = c.delivery + c.OH + c.NA;
   return c;
 }
+// Chart: bar height in px. Every non-empty part gets at least MIN_SEG px so its
+// number is always readable; the rest of the bar is shared out by size.
+const BAR_H = 240;
+const MIN_SEG = 18;
+function segHeight(c: Record<UtilStatus, number>, s: UtilStatus, max: number) {
+  if (c[s] <= 0) return 0;
+  const total = STATUSES.reduce((a, k) => a + c[k], 0);
+  const used = (total / max) * BAR_H;
+  const parts = STATUSES.filter((k) => c[k] > 0).length;
+  const spare = Math.max(0, used - parts * MIN_SEG);
+  return MIN_SEG + (total > 0 ? (c[s] / total) * spare : 0);
+}
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '–');
 // Mixed counts like partial billable (they bill on part of their work).
 const util = (c: Counts, w: number) => pct(c.B + w * (c.PB + c.MX), c.delivery);
@@ -59,6 +71,9 @@ export function ResourceUtilisationPage() {
 
   const mtd = (a: UtilRowDto[]) => count(a.map((r) => statusAt(r, asOf)));
   const ytd = (a: UtilRowDto[]) => count(a.flatMap((r) => r.months.slice(0, asOf + 1).map((x) => x?.status)));
+  // Data starts at go-live (Nov 2026) - YTD is shown from the first month that has data.
+  const firstMonth = Math.max(0, all.reduce((f, r) => { const i = r.months.findIndex((x) => x !== null); return i >= 0 && i < f ? i : f; }, 11));
+  const ytdFrom = MONTHS[Math.min(firstMonth, asOf)];
   const m = mtd(rows);
   const y = ytd(rows);
   const noStatus = rows.length - m.all;
@@ -126,7 +141,7 @@ export function ResourceUtilisationPage() {
             <input className={controls.textInput} type="search" value={search} onChange={(e) => { setSearch(e.target.value); resetPage(); }} placeholder="Name or employee code…" />
           </label>
         </div>
-        <p className={styles.sub}>{rows.length} resources · MTD is {MONTHS[asOf]} {year}, YTD is Jan to {MONTHS[asOf]} · <b>{m.NA}</b> not allocated to any project{noStatus > 0 ? ` · ${noStatus} not in the app yet in ${MONTHS[asOf]}` : ''}.</p>
+        <p className={styles.sub}>{rows.length} resources · MTD is {MONTHS[asOf]} {year}, YTD is {ytdFrom} to {MONTHS[asOf]} · <b>{m.NA}</b> not allocated to any project{noStatus > 0 ? ` · ${noStatus} not in the app yet in ${MONTHS[asOf]}` : ''}.</p>
 
         <div className={kpi.kpis}>
           {card('B', kpi.g, 'checkCircle')}
@@ -156,8 +171,8 @@ export function ResourceUtilisationPage() {
                     <HoverTip tip={tip}>
                       <div className={styles.stack}>
                         {STATUSES.map((s) => {
-                          const h = (c[s] / max) * 150;
-                          return <i key={s} className={styles[s]} style={{ height: h }}>{h > 14 ? c[s] : ''}</i>;
+                          const h = segHeight(c, s, max);
+                          return <i key={s} className={styles[s]} style={{ height: h }}>{c[s] > 0 ? c[s] : ''}</i>;
                         })}
                       </div>
                     </HoverTip>
@@ -171,7 +186,7 @@ export function ResourceUtilisationPage() {
         </div>
 
         <div className={styles.section}>
-          <div className={styles.sectionHead}><h2>Department view</h2><span className={styles.note}>MTD = {MONTHS[asOf]} · YTD = Jan–{MONTHS[asOf]} (person-months)</span></div>
+          <div className={styles.sectionHead}><h2>Department view</h2><span className={styles.note}>MTD = {MONTHS[asOf]} · YTD = {ytdFrom}–{MONTHS[asOf]} (person-months)</span></div>
           <div className={md.card}>
             <div className={md.tableScroll}>
               <table className={md.plainTable}>
