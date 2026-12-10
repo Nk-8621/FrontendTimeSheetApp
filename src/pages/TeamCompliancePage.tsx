@@ -19,6 +19,7 @@ import { WEEK_STATUS_LABELS } from '../types/meridian';
 import { useSession } from '../session/SessionContext';
 import { useUI } from '../components/ui/UIProvider';
 import { NotifyNotStartedDialog } from '../components/team/NotifyNotStartedDialog';
+import { HoverTip } from '../components/masterdata/HoverTip';
 import { NotifyApproversDialog } from '../components/team/NotifyApproversDialog';
 import type { PendingLevel1ApproverDto } from '../api/team';
 import { teamApi } from '../api/team';
@@ -160,10 +161,15 @@ export function TeamCompliancePage() {
   const { data: rows, isError } = useTeamCompliance(weekStart);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(''); // '' = all statuses
+  // PEOPLE BY BILLING (Dec 2026): click a count to list those people below ('' = all).
+  const [billingFilter, setBillingFilter] = useState('');
   const today = toISO(new Date());
   // NOTIFY NOT STARTED (Dec 2026): admin-only button that emails everyone
   // whose week is Not Started, after a confirmation listing them.
-  const { isAdmin } = useSession();
+  const { isAdmin, nav } = useSession();
+  // PEOPLE BY BILLING (Dec 2026): shown to the same people as Insights > Resource
+  // Utilisation (backend list Common/ResourceUtilisationAccess.cs - CBT1268 for now).
+  const showBillingStrip = nav.includes('util');
   const { toast } = useUI();
   const [isNotifyOpen, setIsNotifyOpen] = useState(false);
   // NOTIFY DRAFT / LEVEL 1 APPROVERS (Dec 2026): which Notify the dialog is for.
@@ -250,6 +256,29 @@ export function TeamCompliancePage() {
   const totalCapacity = rows?.reduce((sum, r) => sum + r.capacityHours, 0) ?? 0;
   const totalBillable = rows?.reduce((sum, r) => sum + r.billableHours, 0) ?? 0;
   const totalPartialBillable = rows?.reduce((sum, r) => sum + r.partialBillableHours, 0) ?? 0;
+  // PEOPLE BY BILLING (Dec 2026): each person counted once. A person with two or
+  // more billing types that are each at least 20% of their hours counts as Mixed;
+  // otherwise they count under the type with most of their hours.
+  const MIXED_SHARE = 0.2;
+  const billingOf = (r: TeamComplianceRowDto) => {
+    if (r.totalHours <= 0) return 'none';
+    const parts = [['B', r.billableHours], ['PB', r.partialBillableHours], ['NB', r.nonBillableHours]] as const;
+    const sum = parts.reduce((s, [, h]) => s + h, 0) || 1;
+    const big = parts.filter(([, h]) => h / sum >= MIXED_SHARE).map(([k]) => k);
+    if (big.length >= 2) return `MX:${big.join('+')}`;
+    return r.billableHours >= r.partialBillableHours && r.billableHours >= r.nonBillableHours ? 'B'
+      : r.partialBillableHours >= r.nonBillableHours ? 'PB' : 'NB';
+  };
+  const billingCounts = { B: 0, PB: 0, NB: 0, MX: 0, none: 0 } as Record<string, number>;
+  const mixedCombos: Record<string, number> = {};
+  (rows ?? []).forEach((r) => {
+    const k = billingOf(r);
+    if (k.startsWith('MX:')) { billingCounts.MX += 1; mixedCombos[k.slice(3)] = (mixedCombos[k.slice(3)] ?? 0) + 1; } else billingCounts[k] += 1;
+  });
+  const billingKey = (r: TeamComplianceRowDto) => { const k = billingOf(r); return k.startsWith('MX:') ? 'MX' : k; };
+  const tableRows = billingFilter ? visibleRows.filter((r) => billingKey(r) === billingFilter) : visibleRows;
+  const BILLING_LABEL: Record<string, string> = { B: 'Billable', PB: 'Partial billable', NB: 'Non-billable', MX: 'Mixed' };
+  const COMBO_LABEL: Record<string, string> = { 'B+PB': 'Billable + Partial', 'B+NB': 'Billable + Non-billable', 'PB+NB': 'Partial + Non-billable', 'B+PB+NB': 'All three' };
   const submittedCount = rows?.filter((r) => r.status !== 'Draft' && r.status !== 'Rejected' && r.status !== 'NotStarted').length ?? 0;
   const elapsedDays = days.filter((d) => d <= today).length;
   const pctOfCapacity = totalCapacity ? Math.round((totalHours / totalCapacity) * 100) : 0;
@@ -314,6 +343,22 @@ export function TeamCompliancePage() {
                 <div className={kpiStyles.d}>of {rows.length} in scope</div>
               </div>
             </div>
+
+            {/* PEOPLE BY BILLING (Dec 2026): headcount, not hours. */}
+            {showBillingStrip && (
+            <div className={styles.billingStrip}>
+              <HoverTip tip="Each person is counted once: under Mixed when two or more billing types are each at least 20% of their hours, otherwise under the type with most of their hours."><span className={styles.billingTitle}>People by billing <span className={styles.infoDot}>i</span></span></HoverTip>
+              <button type="button" className={`${styles.billingItem} ${billingFilter === 'B' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'B'} onClick={() => setBillingFilter((f) => (f === 'B' ? '' : 'B'))}><i style={{ background: 'var(--billable)' }} />Billable <b>{billingCounts.B}</b></button>
+              <button type="button" className={`${styles.billingItem} ${billingFilter === 'PB' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'PB'} onClick={() => setBillingFilter((f) => (f === 'PB' ? '' : 'PB'))}><i style={{ background: 'var(--partial)' }} />Partial billable <b>{billingCounts.PB}</b></button>
+              <button type="button" className={`${styles.billingItem} ${billingFilter === 'NB' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'NB'} onClick={() => setBillingFilter((f) => (f === 'NB' ? '' : 'NB'))}><i style={{ background: 'var(--nonbill)' }} />Non-billable <b>{billingCounts.NB}</b></button>
+              <HoverTip tip={billingCounts.MX === 0 ? 'Nobody split their week between billing types.' : <>{Object.entries(mixedCombos).map(([k, n]) => <div key={k}>{COMBO_LABEL[k] ?? k}: <b>{n}</b></div>)}</>}>
+                <button type="button" className={`${styles.billingItem} ${styles.billingMixed} ${billingFilter === 'MX' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'MX'} onClick={() => setBillingFilter((f) => (f === 'MX' ? '' : 'MX'))}><i style={{ background: 'linear-gradient(135deg, var(--billable) 0 50%, var(--nonbill) 50% 100%)' }} />Mixed <b>{billingCounts.MX}</b></button>
+              </HoverTip>
+              {billingFilter
+                ? <button type="button" className={styles.billingClear} onClick={() => setBillingFilter('')}>Showing {BILLING_LABEL[billingFilter]} only · Show all ✕</button>
+                : <span className={styles.billingTotal}>{rows.length - billingCounts.none} people with hours · click a count to list them</span>}
+            </div>
+            )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <div style={{ flex: 1, maxWidth: 360 }}>
@@ -404,12 +449,12 @@ export function TeamCompliancePage() {
                   {rows.length === 0 ? (
                     <tr><td colSpan={COLUMN_COUNT}><div className={queueStyles.empty}>No direct reports found.</div></td></tr>
                   ) : (
-                    visibleRows.length === 0 ? (
+                    tableRows.length === 0 ? (
                       <tr><td colSpan={COLUMN_COUNT}><div className={queueStyles.empty}>
-                        No team members match{statusFilter ? ` the status "${WEEK_STATUS_LABELS[statusFilter].label}"` : ''}{statusFilter && searchText ? ' and' : ''}{searchText ? ` "${search.trim()}"` : ''}.
+                        No team members match{statusFilter ? ` the status "${WEEK_STATUS_LABELS[statusFilter].label}"` : ''}{statusFilter && searchText ? ' and' : ''}{searchText ? ` "${search.trim()}"` : ''}{billingFilter ? `${statusFilter || searchText ? ' and' : ''} billing "${BILLING_LABEL[billingFilter]}"` : ''}.
                       </div></td></tr>
                     ) : (
-                      visibleRows.map((row) => (
+                      tableRows.map((row) => (
                         <TeamComplianceRow key={row.employeeCode} row={row} weekStart={weekStart} />
                       ))
                     )

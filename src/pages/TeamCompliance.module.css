@@ -138,3 +138,17 @@
   .cBill { width: 186px; }
   .cStatus { width: 280px; }
 }
+
+/* PEOPLE BY BILLING (Dec 2026) */
+.billingStrip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 22px; padding: 10px 16px; margin: -6px 0 16px; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; font-size: var(--fs-sm); color: var(--ink2); }
+.billingTitle { font-weight: 600; color: var(--ink); }
+.billingItem { display: inline-flex; align-items: center; gap: 7px; font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 999px; padding: 3px 10px; margin: -3px -10px; cursor: pointer; }
+.billingItem:hover { background: var(--hover); }
+.billingActive { background: var(--oxideTint); border-color: var(--link); color: var(--ink); }
+.billingItem i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.billingItem b { color: var(--ink); font-size: var(--fs-base); }
+.billingTotal { margin-left: auto; color: var(--slate); }
+.billingMixed { text-decoration: underline dashed var(--ruleStrong); text-underline-offset: 4px; }
+.infoDot { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-left: 4px; border: 1px solid var(--ruleStrong); border-radius: 50%; font-size: 9px; font-style: italic; color: var(--slate); cursor: help; vertical-align: 1px; font-weight: 500; }
+.billingClear { margin-left: auto; font: inherit; font-size: var(--fs-sm); color: var(--link); background: none; border: 0; cursor: pointer; }
+.billingClear:hover { text-decoration: underline; }
