@@ -22,8 +22,11 @@ import { NotifyNotStartedDialog } from '../components/team/NotifyNotStartedDialo
 import { HoverTip } from '../components/masterdata/HoverTip';
 import { NotifyApproversDialog } from '../components/team/NotifyApproversDialog';
 import type { PendingLevel1ApproverDto } from '../api/team';
-import { teamApi } from '../api/team';
+import { teamApi, fmtNotified, type NotifyKind } from '../api/team';
 import { ApiError } from '../api/httpClient';
+import { useQuery } from '@tanstack/react-query';
+import { teamAllocationsApi } from '../api/teamAllocations';
+import { TeamProjectsPanel } from '../components/team/TeamProjectsPanel';
 
 /** STATUS FILTER (Dec 2026): the statuses offered in the filter, in week order. */
 const STATUS_FILTER_OPTIONS = ['NotStarted', 'Draft', 'PendingL1', 'PendingL2', 'Rejected', 'Approved'];
@@ -68,9 +71,11 @@ function cellContent(hours: number, dayType: string, leaveHalf: string | null) {
 interface TeamComplianceRowProps {
   row: TeamComplianceRowDto;
   weekStart: string;
+  /** LEAD BILLING-TYPE CHANGE (Dec 2026): set only for people who may change billing types. */
+  onProjects?: () => void;
 }
 
-function TeamComplianceRow({ row, weekStart }: TeamComplianceRowProps) {
+function TeamComplianceRow({ row, weekStart, onProjects }: TeamComplianceRowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { data: detail, isLoading: isDetailLoading } = useWeekDetail(row.employeeCode, weekStart, isOpen);
 
@@ -141,7 +146,15 @@ function TeamComplianceRow({ row, weekStart }: TeamComplianceRowProps) {
             </>
           ) : <span style={{ color: 'var(--slate2)' }}>-</span>}
         </td>
-        <td style={{ padding: '9px 14px', borderTop: '1px solid var(--rule)' }}><StatusPill status={row.status} /></td>
+        <td style={{ padding: '9px 14px', borderTop: '1px solid var(--rule)' }}>
+          <StatusPill status={row.status} />
+          {onProjects && (
+            <div>
+              <button type="button" className={styles.projectsBtn} onClick={(e) => { e.stopPropagation(); onProjects(); }}
+                title="See this person's projects and change their billing type">Projects</button>
+            </div>
+          )}
+        </td>
       </tr>
       {isOpen && (
         <tr>
@@ -170,7 +183,16 @@ export function TeamCompliancePage() {
   // PEOPLE BY BILLING (Dec 2026): shown to the same people as Insights > Resource
   // Utilisation (backend list Common/ResourceUtilisationAccess.cs - CBT1268 for now).
   const showBillingStrip = nav.includes('util');
-  const { toast } = useUI();
+  const { toast, openDrawer, closeDrawer } = useUI();
+  // LEAD BILLING-TYPE CHANGE (Dec 2026): admins + the leads in the backend list
+  // (Common/AllocationEditAccess.cs) get a "Projects" button on each row.
+  const allocationAccess = useQuery({ queryKey: ['team-allocation-access'], queryFn: teamAllocationsApi.access, staleTime: 5 * 60_000, retry: false });
+  const canEditAllocations = allocationAccess.data?.canEdit ?? false;
+  const openProjects = (row: TeamComplianceRowDto) => openDrawer({
+    title: `Projects – ${row.fullName}`,
+    subtitle: `${row.employeeCode} · ${row.departmentName}`,
+    body: <TeamProjectsPanel employeeCode={row.employeeCode} onDone={closeDrawer} />,
+  });
   const [isNotifyOpen, setIsNotifyOpen] = useState(false);
   // NOTIFY DRAFT / LEVEL 1 APPROVERS (Dec 2026): which Notify the dialog is for.
   const [notifyKind, setNotifyKind] = useState<'NotStarted' | 'Draft'>('NotStarted');
@@ -196,6 +218,14 @@ export function TeamCompliancePage() {
   const draftRows = (rows ?? []).filter((r) => r.status === 'Draft' && !r.excludedFromNotify);
   const pendingL1Count = (rows ?? []).filter((r) => r.status === 'PendingL1').length;
   const notifyButtonShown = isAdmin && (statusFilter === 'NotStarted' || statusFilter === 'Draft' || statusFilter === 'PendingL1');
+  // LAST NOTIFIED (Dec 2026): when the Notify for this status and week was last sent, and to how many people.
+  const lastKind: NotifyKind = statusFilter === 'PendingL1' ? 'Level1' : statusFilter === 'Draft' ? 'Draft' : 'NotStarted';
+  const lastNotified = useQuery({
+    queryKey: ['last-notified', weekStart, lastKind],
+    queryFn: () => teamApi.getLastNotified(weekStart, lastKind),
+    enabled: notifyButtonShown,
+    retry: false,
+  });
   const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const weekLabel = `${fmt(days[0])} – ${fmt(days[6])}`;
   async function handleSendNotify(employeeCodes: string[]) {
@@ -206,6 +236,7 @@ export function TeamCompliancePage() {
         ? await teamApi.notifyDraft(weekStart, employeeCodes)
         : await teamApi.notifyNotStarted(weekStart, employeeCodes);
       setIsNotifyOpen(false);
+      void lastNotified.refetch();
       const notSent = result.items.filter((i) => i.status !== 'Sent');
       if (notSent.length === 0) {
         toast(`Email sent to ${result.sentCount} employee${result.sentCount === 1 ? '' : 's'}.`, 'ok');
@@ -236,6 +267,7 @@ export function TeamCompliancePage() {
     try {
       const result = await teamApi.notifyLevel1Approvers(weekStart, approverCodes);
       setIsApproversOpen(false);
+      void lastNotified.refetch();
       const notSent = result.items.filter((i) => i.status !== 'Sent');
       if (notSent.length === 0) {
         toast(`Email sent to ${result.sentCount} approver${result.sentCount === 1 ? '' : 's'}.`, 'ok');
@@ -373,8 +405,14 @@ export function TeamCompliancePage() {
               </div>
               {/* Shown only to admins, and only while the status filter is Not Started, Draft or Pending L1. */}
               {notifyButtonShown && (
+                <span className={styles.lastNotified} title="Last Notify sent for this status and week">
+                  {lastNotified.data?.lastSentAt
+                    ? <>Last notified: {fmtNotified(lastNotified.data.lastSentAt)} · {lastNotified.data.lastCount} {lastNotified.data.lastCount === 1 ? 'person' : 'people'}</>
+                    : lastNotified.isSuccess ? 'Not notified yet' : null}
+                </span>
+              )}
+              {notifyButtonShown && (
                 <button
-                  style={{ marginLeft: 'auto' }}
                   className={controls.btn}
                   onClick={() => {
                     if (statusFilter === 'PendingL1') { void openApprovers(); return; }
@@ -455,7 +493,7 @@ export function TeamCompliancePage() {
                       </div></td></tr>
                     ) : (
                       tableRows.map((row) => (
-                        <TeamComplianceRow key={row.employeeCode} row={row} weekStart={weekStart} />
+                        <TeamComplianceRow key={row.employeeCode} row={row} weekStart={weekStart} onProjects={canEditAllocations ? () => openProjects(row) : undefined} />
                       ))
                     )
                   )}
@@ -484,6 +522,7 @@ export function TeamCompliancePage() {
           isSending={isSending}
           onConfirm={handleSendNotify}
           onCancel={() => setIsNotifyOpen(false)}
+          lastNotified={lastNotified.data}
         />
       )}
       {isApproversOpen && (
@@ -493,6 +532,7 @@ export function TeamCompliancePage() {
           isSending={isSending}
           onConfirm={handleSendApprovers}
           onCancel={() => setIsApproversOpen(false)}
+          lastNotified={lastNotified.data}
         />
       )}
     </>

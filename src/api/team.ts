@@ -18,6 +18,18 @@ export interface PendingLevel1ApproverDto {
   employees: { employeeCode: string; fullName: string; totalHours: number }[];
 }
 
+/** LAST NOTIFIED (Dec 2026). kind: NotStarted, Draft or Level1. */
+export type NotifyKind = 'NotStarted' | 'Draft' | 'Level1';
+export interface LastNotifiedDto {
+  lastSentAt: string | null;
+  lastCount: number;
+  people: { employeeCode: string; lastSentAt: string }[];
+}
+
+/** "10 Dec 2026, 4:12 PM" in the viewer's local time (the server sends UTC). */
+export const fmtNotified = (iso: string, withYear = true) =>
+  new Date(/Z|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`).toLocaleString('en-GB', { day: '2-digit', month: 'short', ...(withYear ? { year: 'numeric' } : {}), hour: 'numeric', minute: '2-digit', hour12: true });
+
 export const teamApi = {
   getCompliance: (weekStart: string) =>
     http.get<TeamComplianceRowDto[]>(`/api/team/compliance?weekStart=${weekStart}`),
@@ -35,4 +47,7 @@ export const teamApi = {
     http.get<PendingLevel1ApproverDto[]>(`/api/timesheet-reminders/pending-level1?weekStart=${weekStart}`),
   notifyLevel1Approvers: (weekStart: string, approverCodes: string[]) =>
     http.post<NotStartedNotifyResultDto>(`/api/timesheet-reminders/level1-approvers?weekStart=${weekStart}`, { approverCodes }),
+  /** LAST NOTIFIED (Dec 2026). */
+  getLastNotified: (weekStart: string, kind: NotifyKind) =>
+    http.get<LastNotifiedDto>(`/api/timesheet-reminders/last-notified?weekStart=${weekStart}&kind=${kind}`),
 };

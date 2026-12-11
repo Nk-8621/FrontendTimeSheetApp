@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { TeamComplianceRowDto } from '../../api/types';
 import styles from './NotifyNotStartedDialog.module.css';
+import { fmtNotified, type LastNotifiedDto } from '../../api/team';
 
 interface Props {
   weekLabel: string;
@@ -11,11 +12,13 @@ interface Props {
   onCancel: () => void;
   /** NOTIFY DRAFT (Dec 2026): which status the email is about. Default "Not Started". */
   statusLabel?: string;
+  /** LAST NOTIFIED (Dec 2026): last Notify for this week. */
+  lastNotified?: LastNotifiedDto;
 }
 
 /** NOTIFY NOT STARTED (Dec 2026): confirmation box listing everyone who will
  * get the email, before the admin sends it. */
-export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm, onCancel, statusLabel = 'Not Started' }: Props) {
+export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm, onCancel, statusLabel = 'Not Started', lastNotified }: Props) {
   // SELECT (Dec 2026): everyone is ticked to start with; untick anyone who
   // should not get the email. Only ticked people are emailed.
   const [selected, setSelected] = useState<Set<string>>(() => new Set(people.map((p) => p.employeeCode)));
@@ -48,6 +51,7 @@ export function NotifyNotStartedDialog({ weekLabel, people, isSending, onConfirm
               Tick the employees who should get an email that their timesheet for <b>{weekLabel}</b> is <b>{statusLabel}</b>{statusLabel === 'Draft' ? ' and not submitted' : ''}.
               {' '}<b>{selected.size}</b> of {people.length} selected.
             </p>
+            {lastNotified?.lastSentAt && <div className={styles.lastLine}>Last notified for this week: <b>{fmtNotified(lastNotified.lastSentAt)}</b> · {lastNotified.lastCount} {lastNotified.lastCount === 1 ? 'person' : 'people'}</div>}
           </div>
         </div>
 

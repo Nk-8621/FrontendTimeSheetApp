@@ -152,3 +152,9 @@
 .infoDot { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-left: 4px; border: 1px solid var(--ruleStrong); border-radius: 50%; font-size: 9px; font-style: italic; color: var(--slate); cursor: help; vertical-align: 1px; font-weight: 500; }
 .billingClear { margin-left: auto; font: inherit; font-size: var(--fs-sm); color: var(--link); background: none; border: 0; cursor: pointer; }
 .billingClear:hover { text-decoration: underline; }
+/* LEAD BILLING-TYPE CHANGE (Dec 2026) */
+.projectsBtn { margin-top: 6px; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--link); background: none; border: 1px solid var(--ruleStrong); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.projectsBtn:hover { background: var(--oxideTint); border-color: var(--link); }
+
+/* LAST NOTIFIED (Dec 2026): small text before the Notify button. */
+.lastNotified { margin-left: auto; font-size: 11px; color: var(--slate); white-space: nowrap; }

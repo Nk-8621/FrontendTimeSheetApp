@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { PendingLevel1ApproverDto } from '../../api/team';
+import { fmtNotified, type LastNotifiedDto, type PendingLevel1ApproverDto } from '../../api/team';
 import styles from './NotifyNotStartedDialog.module.css';
 
 interface Props {
@@ -9,11 +9,13 @@ interface Props {
   isSending: boolean;
   onConfirm: (approverCodes: string[]) => void;
   onCancel: () => void;
+  /** LAST NOTIFIED (Dec 2026). */
+  lastNotified?: LastNotifiedDto;
 }
 
 /** NOTIFY LEVEL 1 APPROVERS (Dec 2026): one line per Level 1 approver with how
  * many timesheets are Pending L1 for them; ticked approvers get one email each. */
-export function NotifyApproversDialog({ weekLabel, approvers, isSending, onConfirm, onCancel }: Props) {
+export function NotifyApproversDialog({ weekLabel, approvers, isSending, onConfirm, onCancel, lastNotified }: Props) {
   const offered = (approvers ?? []).filter((a) => !a.excludedFromNotify);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // Everyone ticked once the list has loaded.
@@ -48,6 +50,7 @@ export function NotifyApproversDialog({ weekLabel, approvers, isSending, onConfi
               Tick the Level 1 approvers who should get an email about timesheets waiting for their approval for <b>{weekLabel}</b>.
               {approvers && <>{' '}<b>{selected.size}</b> of {offered.length} selected.</>}
             </p>
+            {lastNotified?.lastSentAt && <div className={styles.lastLine}>Last notified for this week: <b>{fmtNotified(lastNotified.lastSentAt)}</b> · {lastNotified.lastCount} {lastNotified.lastCount === 1 ? 'approver' : 'approvers'}</div>}
           </div>
         </div>
         <div className={styles.list}>

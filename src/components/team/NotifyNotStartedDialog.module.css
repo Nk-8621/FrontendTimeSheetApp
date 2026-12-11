@@ -89,3 +89,6 @@
 .approverItem { grid-template-columns: 18px 1fr 110px 150px; }
 .countPill { display: inline-block; min-width: 22px; text-align: center; padding: 0 7px; border-radius: 999px; background: var(--amberTint, #fff4e5); color: var(--amberInk, #b54708); font-weight: 700; }
 .listNote { padding: 12px; font-size: var(--fs-sm); color: var(--slate); }
+
+/* LAST NOTIFIED (Dec 2026) */
+.lastLine { margin-top: 10px; font-size: var(--fs-xs); color: var(--link); background: var(--oxideTint); border-radius: 6px; padding: 5px 10px; }

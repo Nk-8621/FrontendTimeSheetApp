@@ -1,0 +1,18 @@
+/* LEAD BILLING-TYPE CHANGE (Dec 2026) */
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.note { font-size: var(--fs-sm); color: var(--ink2); line-height: 1.5; background: var(--paperAlt); border-radius: 8px; padding: 10px 12px; }
+.proj { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) 140px 92px; gap: 10px; align-items: center; }
+.changed { border-color: var(--link); background: var(--oxideTint); }
+.pn { font-weight: 600; font-size: var(--fs-base); color: var(--ink); }
+.pa { font-size: var(--fs-xs); color: var(--slate); }
+.was { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--link); }
+.empty { font-size: var(--fs-sm); color: var(--slate); }
+.label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); margin-bottom: 4px; display: block; }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.hist h4 { margin: 4px 0 6px; font-size: var(--fs-base); color: var(--ink); }
+.hrow { font-size: var(--fs-sm); color: var(--ink2); padding: 7px 0; border-top: 1px solid var(--rule); }
+.hrow small { display: block; color: var(--slate); font-size: var(--fs-xs); }
+.tag { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; }
+.B { background: var(--billable); }
+.PB { background: var(--partial); }
+.NB { background: var(--nonbill); }
