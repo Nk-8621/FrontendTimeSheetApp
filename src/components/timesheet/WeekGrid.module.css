@@ -473,7 +473,10 @@ button.bt:hover {
 .over .dtVal { background: var(--clayTint); color: var(--clay); }
 .totRow td.gt {
   border-left: 1px solid var(--oxideLine);
-  background: var(--oxideTint) !important;
+  /* DARK MODE FIX (Dec 2026): the tint is see-through in dark mode, so the task
+     rows scrolling under the pinned totals showed through the weekly total.
+     Draw the tint on a solid background. */
+  background: linear-gradient(var(--oxideTint), var(--oxideTint)), var(--paperAlt) !important;
   color: var(--link);
   text-align: center;
   font-family: var(--mono);

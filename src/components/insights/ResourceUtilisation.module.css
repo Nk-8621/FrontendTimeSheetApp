@@ -39,3 +39,14 @@
 .pageBtn { min-width: 30px; height: 28px; border: 1px solid var(--ruleStrong); background: var(--paper); border-radius: 6px; cursor: pointer; font: inherit; font-size: var(--fs-sm); color: var(--ink); }
 .pageBtn[aria-current='page'] { background: var(--btnPri); color: var(--btnPriInk); border-color: var(--btnPri); }
 .pageBtn:disabled { opacity: .45; cursor: default; }
+
+/* GROUPED HEADERS (Dec 2026): MTD / YTD group headings in the Department view. */
+.groupHead { text-align: center !important; font-weight: 600 !important; color: var(--ink) !important; }
+.groupSub { font-weight: 400; color: var(--slate); }
+.groupStart { border-left: 1px solid var(--rule); }
+
+/* YEAR + MONTH (Dec 2026): the selected month's label in the trend chart. */
+.selMonth { font-weight: 700; color: var(--ink); }
+
+/* BILLING TYPE FILTER (Dec 2026): the rest of the department in the mix bar. */
+.mix .rest { background: var(--rule); }

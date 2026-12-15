@@ -403,7 +403,15 @@ export function MasterDataPage() {
           onCancel={closeDrawer}
           onSave={(data) => {
             createEmployee.mutate(data, {
-              onSuccess: () => { closeDrawer(); toast('Employee created', 'ok'); },
+              onSuccess: (created) => {
+                closeDrawer();
+                // WELCOME EMAIL (Dec 2026): the employee is saved either way; say whether the email went out.
+                const w = created?.welcomeEmail;
+                if (w === 'Sent') toast('Employee created. Welcome email sent.', 'ok');
+                else if (w === 'NoEmail') toast('Employee created. No welcome email - no email address.', 'ok');
+                else if (w === 'Failed' || w === 'NotConfigured') toast('Employee created, but the welcome email could not be sent.', 'bad');
+                else toast('Employee created', 'ok');
+              },
               onError: (err) => showError(err, 'Could not create this employee'),
             });
           }}

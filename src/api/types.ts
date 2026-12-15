@@ -325,6 +325,9 @@ export interface EmployeeDto {
   /** CLIENT LOCATION (Dec 2026): works at a client location - no timesheet,
    * left out of Reports, Team Compliance, Effective Hours and reminders. */
   isAtClientLocation?: boolean;
+  /** WELCOME EMAIL (Dec 2026): only on the create response - Sent, NoEmail,
+   * NotConfigured, NotInTestGroup or Failed. */
+  welcomeEmail?: string;
 }
 
 /** Admin edit of an existing employee (Resources tab › Edit). All fields are
