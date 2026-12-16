@@ -87,6 +87,12 @@ export function ResourceUtilisationPage() {
   const period = (a: UtilRowDto[]) => count(a.flatMap((r) => sel.map((i) => statusAt(r, i))));
   const m = period(rows);
   const noStatus = isAll ? 0 : rows.length - m.all;
+  // MONTH = ALL (Dec 2026): the earlier MTD + YTD view - MTD is the latest month,
+  // YTD adds up the months from the first month with data (person-months).
+  const mtd = (a: UtilRowDto[]) => count(a.map((r) => statusAt(r, lastMonth)));
+  const mtdAll = mtd(rows);
+  const ytdFrom = MONTHS[firstMonth];
+  const ytdLabel = firstMonth === lastMonth ? MONTHS[lastMonth] : `${ytdFrom}–${MONTHS[lastMonth]}`;
   // Statuses shown in the trend, Department view and Resource table (the cards always show all).
   const shown: UtilStatus[] = type ? [type] : STATUSES;
 
@@ -120,8 +126,17 @@ export function ResourceUtilisationPage() {
       <HoverTip block tip={`${CARD_TIP[k]} ${outside ? 'Share of all headcount.' : 'Share of delivery headcount (overhead and not allocated left out).'}`}>
         <div className={`${kpi.kpi} ${cls}`}>
           <div className={kpi.k}><span className={kpi.tile}><Icon name={icon} /></span>{LABEL[k]}</div>
-          <div className={kpi.v}>{m[k]}<small> · {share(m, k)}</small></div>
-          <div className={kpi.d}>{isAll ? 'Person-months' : 'Headcount'}</div>
+          {isAll ? (
+            <>
+              <div className={kpi.v}>{mtdAll[k]}<small> · {share(mtdAll, k)}</small></div>
+              <div className={kpi.d}>YTD: {m[k]} person-months · {share(m, k)}</div>
+            </>
+          ) : (
+            <>
+              <div className={kpi.v}>{m[k]}<small> · {share(m, k)}</small></div>
+              <div className={kpi.d}>Headcount</div>
+            </>
+          )}
         </div>
       </HoverTip>
     );
@@ -171,7 +186,7 @@ export function ResourceUtilisationPage() {
             <input className={controls.textInput} type="search" value={search} onChange={(e) => { setSearch(e.target.value); resetPage(); }} placeholder="Name or employee code…" />
           </label>
         </div>
-        <p className={styles.sub}>{rows.length} resources · showing <b>{periodLabel}</b>{isAll ? ' (counts are person-months)' : <> · <b>{m.NA}</b> not allocated to any project</>}{noStatus > 0 ? ` · ${noStatus} not in the app yet in ${MONTHS[month]}` : ''}.</p>
+        <p className={styles.sub}>{rows.length} resources · {isAll ? <>MTD is <b>{MONTHS[lastMonth]} {year}</b>, YTD is <b>{ytdFrom} to {MONTHS[lastMonth]}</b> · <b>{mtdAll.NA}</b> not allocated to any project</> : <>showing <b>{periodLabel}</b> · <b>{m.NA}</b> not allocated to any project</>}{noStatus > 0 ? ` · ${noStatus} not in the app yet in ${MONTHS[month]}` : ''}.</p>
 
         <div className={kpi.kpis}>
           {card('B', kpi.g, 'checkCircle')}
@@ -191,12 +206,14 @@ export function ResourceUtilisationPage() {
                 // Only the picked billing type is drawn; the bar keeps the same scale.
                 const c = type ? { ...full, ...Object.fromEntries(STATUSES.filter((s) => s !== type).map((s) => [s, 0])) } as Counts : full;
                 const max = Math.max(rows.length, 1);
-                const tip = <>{shown.map((s) => <div key={s}>{LABEL[s]}: <b>{c[s]}</b></div>)}</>;
+                // One month picked: only that month's bar is drawn.
+                const off = !isAll && i !== month;
+                const tip = off ? <>{n}: pick this month or All to see it</> : <>{shown.map((s) => <div key={s}>{LABEL[s]}: <b>{c[s]}</b></div>)}</>;
                 return (
                   <div key={n} className={`${styles.trendCol} ${i > lastMonth ? styles.future : ''} ${sel.includes(i) && !isAll ? styles.selMonth : ''}`}>
                     <HoverTip tip={tip}>
                       <div className={styles.stack}>
-                        {STATUSES.map((s) => {
+                        {!off && STATUSES.map((s) => {
                           const h = segHeight(c, s, max);
                           return <i key={s} className={styles[s]} style={{ height: h }}>{c[s] > 0 ? c[s] : ''}</i>;
                         })}
@@ -212,7 +229,7 @@ export function ResourceUtilisationPage() {
         </div>
 
         <div className={styles.section}>
-          <div className={styles.sectionHead}><h2>Department view</h2><span className={styles.note}>{isAll ? `${periodLabel} (person-months)` : `${periodLabel} (headcount)`}</span></div>
+          <div className={styles.sectionHead}><h2>Department view</h2><span className={styles.note}>{isAll ? `MTD = ${MONTHS[lastMonth]} · YTD = ${ytdLabel} (person-months)` : `${periodLabel} (headcount)`}</span></div>
           <div className={md.card}>
             <div className={md.tableScroll}>
               <table className={md.plainTable}>
@@ -220,25 +237,38 @@ export function ResourceUtilisationPage() {
                   {/* GROUPED HEADER (Dec 2026): the selected period as one heading over the status columns. */}
                   <tr>
                     <th rowSpan={2}>Department</th><th rowSpan={2} className={styles.num}>Headcount</th>
-                    <th colSpan={shown.length + (type ? 1 : 0)} className={`${styles.groupHead} ${styles.groupStart}`}>{periodLabel}{isAll && <span className={styles.groupSub}> (person-months)</span>}</th>
+                    {isAll ? (
+                      <>
+                        <th colSpan={shown.length + (type ? 1 : 0)} className={`${styles.groupHead} ${styles.groupStart}`}>MTD <span className={styles.groupSub}>({MONTHS[lastMonth]})</span></th>
+                        <th colSpan={shown.length + (type ? 1 : 0)} className={`${styles.groupHead} ${styles.groupStart}`}>YTD <span className={styles.groupSub}>({ytdLabel})</span></th>
+                      </>
+                    ) : (
+                      <th colSpan={shown.length + (type ? 1 : 0)} className={`${styles.groupHead} ${styles.groupStart}`}>{periodLabel}</th>
+                    )}
                     <th rowSpan={2} className={styles.groupStart}>Mix</th>
                   </tr>
                   <tr>
                     {shown.map((s, i) => <th key={`m${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{type ? LABEL[s] : s}</th>)}
                     {type && <th className={styles.num}>Share</th>}
+                    {isAll && shown.map((s, i) => <th key={`y${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{type ? LABEL[s] : s}</th>)}
+                    {isAll && type && <th className={styles.num}>Share</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {[...new Set(rows.map((r) => r.departmentName))].sort().map((d) => {
                     const a = rows.filter((r) => r.departmentName === d);
-                    const c = period(a);
+                    // Month = All: c = MTD (latest month), z = YTD. One month: c = that month.
+                    const c = isAll ? mtd(a) : period(a);
+                    const z = period(a);
                     // With a billing type picked, only departments that have it are listed.
-                    if (type && c[type] === 0) return null;
+                    if (type && c[type] === 0 && (!isAll || z[type] === 0)) return null;
                     return (
                       <tr key={d}>
                         <td className={styles.name}>{d}</td><td className={styles.num}>{a.length}</td>
                         {shown.map((s, i) => <td key={`m${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{c[s]}</td>)}
                         {type && <td className={`${styles.num} ${styles.pct}`}>{share(c, type)}</td>}
+                        {isAll && shown.map((s, i) => <td key={`y${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{z[s]}</td>)}
+                        {isAll && type && <td className={`${styles.num} ${styles.pct}`}>{share(z, type)}</td>}
                         <td className={styles.groupStart}><div className={styles.mix}>
                           {shown.map((s) => <i key={s} className={styles[s]} style={{ flex: c[s] }} />)}
                           {type && <i className={styles.rest} style={{ flex: c.all - c[type] }} />}
@@ -253,7 +283,7 @@ export function ResourceUtilisationPage() {
         </div>
 
         <div className={styles.section}>
-          <div className={styles.sectionHead}><h2>Resource billability, {periodLabel}</h2><span className={styles.note}>{type ? `Only people who were ${LABEL[type]} · most months first` : 'Most billable first'} · hover a month for the projects</span></div>
+          <div className={styles.sectionHead}><h2>Resource billability, {isAll ? `year to date (${ytdLabel} ${year})` : periodLabel}</h2><span className={styles.note}>{type ? `Only people who were ${LABEL[type]} · most months first` : 'Most billable first'} · hover a month for the projects</span></div>
           <div className={md.card}>
             <div className={md.tableScroll}>
               <table className={md.plainTable}>
@@ -272,7 +302,7 @@ export function ResourceUtilisationPage() {
                       <td>{r.departmentName}</td>
                       <td>{r.clients.join(', ') || '—'}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        {sel.map((i) => [i, r.months[i]] as const).map(([i, x]) => (
+                        {(isAll ? Array.from({ length: lastMonth + 1 }, (_, i) => i) : sel).map((i) => [i, r.months[i]] as const).map(([i, x]) => (
                           <Fragment key={i}>
                             <HoverTip tip={x
                               ? <><div><b>{MONTHS[i]}</b>: {LABEL[x.status]}</div>{x.projects.map((p) => <div key={p.projectName}>{p.projectName} ({p.accountName}) – {CLASS_LABEL[p.classification] ?? p.classification}</div>)}</>
