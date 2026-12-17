@@ -50,3 +50,7 @@
 
 /* BILLING TYPE FILTER (Dec 2026): the rest of the department in the mix bar. */
 .mix .rest { background: var(--rule); }
+
+/* HEADER ALIGNMENT (Dec 2026): number column headings line up with their
+   right-aligned numbers (the table's own "th { text-align: left }" won before). */
+th.num { text-align: right !important; }

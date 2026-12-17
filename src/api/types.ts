@@ -628,6 +628,8 @@ export interface ReportsSummaryDto {
   totalPartialBillableHours: number;
   nonBillableHours: number;
   resourcesReporting: number;
+  /** RESOURCES CARD (Dec 2026): everyone expected to log in this period. */
+  totalResources?: number;
   projectsInScope: number;
   taskLineCount: number;
   departmentWise: ReportRollupRowDto[];

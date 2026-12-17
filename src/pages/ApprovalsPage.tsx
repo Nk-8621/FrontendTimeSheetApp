@@ -13,6 +13,9 @@ import { Icon } from '../components/ui/Icon';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from '../components/approvals/ApprovalQueue.module.css';
 import { billableSplitLabel } from '../lib/billableSplit';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '../session/SessionContext';
+import { teamApi } from '../api/team';
 
 interface ApprovalsPageProps {
   level2: boolean;
@@ -40,6 +43,20 @@ export function ApprovalsPage({ level2, title }: ApprovalsPageProps) {
   };
 
   const weekQueue = queue?.filter((q) => q.weekStartDate === selectedWeek) ?? [];
+
+  // AWAITING / HOURS CARDS (Dec 2026): Level 1 shows "awaiting / team size" and
+  // "hours in queue / team hours" for the selected week. The team is your direct
+  // reports who fill a timesheet (same list as Team Compliance, without
+  // Vice President / Chief); team hours = everything they logged that week.
+  const { employeeCode } = useSession();
+  const team = useQuery({
+    queryKey: ['my-team-week', employeeCode, selectedWeek],
+    queryFn: () => teamApi.getCompliance(selectedWeek),
+    enabled: !level2 && Boolean(employeeCode),
+  });
+  const teamRows = (team.data ?? []).filter((r) => !/vice president|chief/i.test(r.designation ?? ''));
+  const teamSize = teamRows.length;
+  const teamHours = teamRows.reduce((sum, r) => sum + r.totalHours, 0);
   const flaggedCount = weekQueue.filter((q) => q.flags.length > 0).length;
   const totalHours = weekQueue.reduce((sum, q) => sum + q.totalHours, 0);
   const billableHours = weekQueue.reduce((sum, q) => sum + q.billableHours, 0);
@@ -132,11 +149,11 @@ export function ApprovalsPage({ level2, title }: ApprovalsPageProps) {
             <div className={kpiStyles.kpis}>
               <div className={`${kpiStyles.kpi} ${kpiStyles.w}`}>
                 <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="hourglass" /></span>Awaiting you</div>
-                <div className={kpiStyles.v}>{weekQueue.length}</div>
-                <div className={kpiStyles.d}>this week{otherWeeksCount > 0 ? ` — ${queue.length} total across all weeks` : ''}</div>
+                <div className={kpiStyles.v}>{weekQueue.length}{!level2 && teamSize > 0 ? <small> / {teamSize}</small> : null}</div>
+                <div className={kpiStyles.d}>for {dayMonth(selectedWeek)} – {dayMonth(addDays(selectedWeek, 6))}</div>
               </div>
               <div className={`${kpiStyles.kpi} ${kpiStyles.a}`}>
-                <div className={kpiStyles.v}>{totalHours.toFixed(1)}<small> h</small></div>
+                <div className={kpiStyles.v}>{totalHours.toFixed(1)}<small> h{!level2 && team.isSuccess ? ` / ${teamHours.toFixed(1)} h` : ''}</small></div>
                 <div className={kpiStyles.k} style={{ order: -1, marginBottom: 3 }}><span className={kpiStyles.tile}><Icon name="clock" /></span>Hours in queue</div>
                 <div className={kpiStyles.d}>{billableSplitLabel(billableHours, partialBillableHours, Math.max(0, totalHours - billableHours - partialBillableHours))}</div>
               </div>

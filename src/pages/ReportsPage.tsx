@@ -181,10 +181,11 @@ export function ReportsPage() {
                 <div className={kpiStyles.v}>{data.nonBillableHours.toFixed(0)}<small> h</small></div>
                 <div className={kpiStyles.d}>{data.actualHours ? Math.round((data.nonBillableHours / data.actualHours) * 100) : 0}% of actual</div>
               </div>
-              <div className={kpiStyles.kpi}>
-                <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="users" /></span>Resources reporting</div>
-                <div className={kpiStyles.v}>{data.resourcesReporting}</div>
-                <div className={kpiStyles.d}>across {data.projectsInScope} projects</div>
+              {/* RESOURCES CARD (Dec 2026): people who logged hours / everyone expected to. */}
+              <div className={kpiStyles.kpi} title="People who logged any hours between the selected dates (matching the filters), out of everyone expected to fill a timesheet in this period.">
+                <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="users" /></span>Resources (with hours logged)</div>
+                <div className={kpiStyles.v}>{data.resourcesReporting}{data.totalResources ? <small> / {data.totalResources}</small> : null}</div>
+                <div className={kpiStyles.d}>in this period · across {data.projectsInScope} projects</div>
               </div>
             </div>
 
