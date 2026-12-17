@@ -605,6 +605,8 @@ export interface ApprovalQueueItemDto {
   /** Only set in the "Returned by Level 2" list: who returned the week and why. */
   returnedByName?: string | null;
   returnReason?: string | null;
+  /** Admin's Level 2 queue only: whose Level 2 approval this week is. */
+  level2ApproverName?: string | null;
 }
 
 /** One row in any of the Reports screen's five rollup tabs. */

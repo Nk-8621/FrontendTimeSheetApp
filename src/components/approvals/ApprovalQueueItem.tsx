@@ -106,6 +106,9 @@ export function ApprovalQueueItem({ item, level2, readOnly = false }: ApprovalQu
         <div style={{ minWidth: 170 }}>
           <div className={styles.name}>{item.fullName}</div>
           <div className={styles.mt}>{item.designation} · {item.departmentName}</div>
+          {item.level2ApproverName && (
+            <div className={styles.mt}>Level 2: <b>{item.level2ApproverName}</b></div>
+          )}
         </div>
         <div style={{ minWidth: 150 }}>
           <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{dayMonth(item.weekStartDate)} – {dayMonth(addDays(item.weekStartDate, 6))}</div>
