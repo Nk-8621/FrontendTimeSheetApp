@@ -41,9 +41,11 @@ export const teamApi = {
   /** CLIENT LOCATION (Dec 2026): people at a client location in the same scope (not in Team Compliance). */
   getClientLocationCount: () => http.get<number>('/api/team/client-location-count'),
   /** TEAM COMPLIANCE DOWNLOAD (Dec 2026): the week as Excel (Summary + Task details). */
-  async downloadComplianceExcel(weekStart: string): Promise<Blob> {
+  async downloadComplianceExcel(weekStart: string, manager?: string): Promise<Blob> {
     const authHeaders = await getAuthHeaders();
-    const response = await fetch(`${API_BASE_URL}/api/team/compliance/export?weekStart=${weekStart}`, { method: 'GET', headers: { ...authHeaders } });
+    const params = new URLSearchParams({ weekStart });
+    if (manager) params.set('manager', manager);
+    const response = await fetch(`${API_BASE_URL}/api/team/compliance/export?${params.toString()}`, { method: 'GET', headers: { ...authHeaders } });
     if (!response.ok) {
       const errorBody = await response.json().catch(() => null);
       throw new ApiError(response.status, errorBody?.title ?? 'Could not download the file.');

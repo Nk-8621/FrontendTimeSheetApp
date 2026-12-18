@@ -333,17 +333,19 @@ export function TeamCompliancePage() {
   /** TEAM COMPLIANCE DOWNLOAD (Dec 2026): Excel with two tabs - Summary (one row per
    * person, with reporting manager and leaves taken) and Task details (every task
    * line, Not Started people in red, leave days marked L). Whole scope for the week,
-   * whatever the filters on screen. Replaces the earlier CSV. */
+   * or only the picked reporting manager's people. Replaces the earlier CSV. */
   const [isDownloading, setIsDownloading] = useState(false);
   async function handleExportSummary() {
     if (!rows || rows.length === 0) return;
     setIsDownloading(true);
     try {
-      const blob = await teamApi.downloadComplianceExcel(weekStart);
+      // Follows the Reporting manager dropdown (admins); search and Status don't apply.
+      const blob = await teamApi.downloadComplianceExcel(weekStart, managerFilter || undefined);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Team-Compliance-${weekStart}.xlsx`;
+      const managerPart = managerFilter ? `-${managerFilter.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}` : '';
+      link.download = `Team-Compliance-${weekStart}${managerPart}.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
