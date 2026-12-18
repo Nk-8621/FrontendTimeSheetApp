@@ -339,8 +339,8 @@ export function ResourceUtilisationPage() {
                         {(isAll ? Array.from({ length: lastMonth + 1 }, (_, i) => i) : sel).map((i) => [i, r.months[i]] as const).map(([i, x]) => (
                           <Fragment key={i}>
                             <HoverTip tip={x
-                              ? <><div><b>{MONTHS[i]}</b>: {LABEL[x.status]}</div>{x.projects.map((p) => <div key={p.projectName}>{p.projectName} ({p.accountName}) – {CLASS_LABEL[p.classification] ?? p.classification}</div>)}</>
-                              : <><b>{MONTHS[i]}</b>: not in the app yet</>}>
+                              ? <><div><b>{MONTHS[i]}</b>: {LABEL[x.status]}</div>{x.source === 'Excel' && <div>From the HR billing sheet (before go-live)</div>}{x.projects.map((p) => <div key={p.projectName}>{p.projectName} ({p.accountName}) – {CLASS_LABEL[p.classification] ?? p.classification}</div>)}</>
+                              : <><b>{MONTHS[i]}</b>: no status</>}>
                               <span className={`${styles.chip} ${x ? styles[x.status] : styles.blank}`}>{x?.status ?? '–'}</span>
                             </HoverTip>
                           </Fragment>
