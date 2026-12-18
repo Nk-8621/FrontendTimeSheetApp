@@ -180,6 +180,8 @@ export function TeamCompliancePage() {
   // NOTIFY NOT STARTED (Dec 2026): admin-only button that emails everyone
   // whose week is Not Started, after a confirmation listing them.
   const { isAdmin, nav } = useSession();
+  // CLIENT LOCATION (Dec 2026): shown on the "Nothing logged" card; they're not in scope.
+  const clientLocation = useQuery({ queryKey: ['team-client-location', isAdmin], queryFn: teamApi.getClientLocationCount });
   // PEOPLE BY BILLING (Dec 2026): shown to the same people as Insights > Resource
   // Utilisation (backend list Common/ResourceUtilisationAccess.cs - CBT1268 for now).
   const showBillingStrip = nav.includes('util');
@@ -372,7 +374,13 @@ export function TeamCompliancePage() {
               <div className={`${kpiStyles.kpi} ${kpiStyles.r}`}>
                 <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="inbox" /></span>Nothing logged</div>
                 <div className={kpiStyles.v}>{zeroLogged.length}</div>
-                <div className={kpiStyles.d}>of {rows.length} in scope</div>
+                <div className={kpiStyles.d}>
+                  {clientLocation.data === undefined ? <>of {rows.length} in scope</> : (
+                    <HoverTip tip="People at a client location don't fill timesheets here, so they're not part of Team Compliance.">
+                      <span>Total {rows.length + clientLocation.data} ({rows.length} in scope · {clientLocation.data} at client location)</span>
+                    </HoverTip>
+                  )}
+                </div>
               </div>
             </div>
 

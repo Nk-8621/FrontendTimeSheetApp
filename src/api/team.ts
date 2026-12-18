@@ -35,6 +35,8 @@ export const teamApi = {
     http.get<TeamComplianceRowDto[]>(`/api/team/compliance?weekStart=${weekStart}`),
   getComplianceAll: (weekStart: string) =>
     http.get<TeamComplianceRowDto[]>(`/api/team/compliance/all?weekStart=${weekStart}`),
+  /** CLIENT LOCATION (Dec 2026): people at a client location in the same scope (not in Team Compliance). */
+  getClientLocationCount: () => http.get<number>('/api/team/client-location-count'),
   /** NOTIFY NOT STARTED (Dec 2026): admin's "Notify" button - emails the listed
    * people whose timesheet for the week is Not Started. */
   notifyNotStarted: (weekStart: string, employeeCodes: string[]) =>
