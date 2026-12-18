@@ -234,11 +234,18 @@ export function ResourceUtilisationPage() {
             ) : (() => {
               const c = count(rows.map((r) => statusAt(r, month)));
               const top = Math.max(1, ...shown.map((s) => c[s]));
+              // MIXED SPLIT (Dec 2026): Mixed people's project allocations that month, by type (%).
+              const mixAlloc = rows.filter((r) => statusAt(r, month) === 'MX').flatMap((r) => r.months[month]?.projects ?? []);
+              const mixSplit = mixAlloc.length === 0 ? null : ([['B', 'Billable'], ['PB', 'PartialBillable'], ['NB', 'NonBillable']] as const)
+                .map(([k, cls]) => [k, pct(mixAlloc.filter((x) => x.classification === cls).length, mixAlloc.length)] as const);
               return (
                 <div className={styles.cols}>
                   {shown.map((s) => (
                     <div key={s} className={styles.colItem}>
-                      <HoverTip tip={<>{LABEL[s]}: <b>{c[s]}</b> · {share(c, s)}</>}>
+                      <HoverTip tip={<>{LABEL[s]}: <b>{c[s]}</b> · {share(c, s)}{s === 'MX' && mixSplit && <>
+                        <div style={{ marginTop: 4 }}>Their project allocations:</div>
+                        {mixSplit.map(([k, v]) => <div key={k}>{k}: <b>{v}</b></div>)}
+                      </>}</>}>
                         <div className={styles.colArea}>
                           <span className={styles.colVal}>{c[s]}</span>
                           <i className={TREND_CLS[s]} style={{ height: `${(c[s] / top) * 100}%` }} />
