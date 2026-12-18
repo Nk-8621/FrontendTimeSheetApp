@@ -32,7 +32,8 @@ export function TeamProjectsPanel({ employeeCode, onDone }: { employeeCode: stri
     return { a, classification, billingCategory, changed: classification !== a.classification || billingCategory !== a.billingCategory };
   }), [query.data, edits]);
   const changes: TeamAllocationUpdateItem[] = rows.filter((r) => r.changed).map((r) => ({ projectId: r.a.projectId, classification: r.classification, billingCategory: r.billingCategory }));
-  const missingCategory = rows.some((r) => r.changed && r.classification !== 'PartialBillable' && !r.billingCategory);
+  // OH for Non-billable is optional (Dec 2026); only Billable needs a category.
+  const missingCategory = rows.some((r) => r.changed && r.classification === 'Billable' && !r.billingCategory);
 
   const save = useMutation({
     mutationFn: () => teamAllocationsApi.update(employeeCode, changes, reason.trim() || null),
@@ -75,7 +76,7 @@ export function TeamProjectsPanel({ employeeCode, onDone }: { employeeCode: stri
             </select>
             <select className={controls.select} aria-label={`Billing category for ${a.projectName}`} value={billingCategory ?? ''} disabled={cats.length === 0}
               onChange={(e) => setCategory(a.projectId, classification, e.target.value)}>
-              {cats.length === 0 ? <option value="">—</option> : <>{!billingCategory && <option value="">Pick…</option>}{cats.map((c) => <option key={c} value={c}>{c}</option>)}</>}
+              {cats.length === 0 ? <option value="">—</option> : <>{classification === 'NonBillable' ? <option value="">None</option> : !billingCategory && <option value="">Pick…</option>}{cats.map((c) => <option key={c} value={c}>{c}</option>)}</>}
             </select>
             {changed && <div className={styles.was}>Was: {text(a.classification, a.billingCategory)}</div>}
           </div>

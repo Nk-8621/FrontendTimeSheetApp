@@ -52,6 +52,9 @@ const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` :
 const share = (c: Counts, s: UtilStatus) => pct(c[s], s === 'OH' || s === 'NA' ? c.all : c.delivery);
 const statusAt = (r: UtilRowDto, m: number) => r.months[m]?.status;
 
+// TREND COLOURS (Dec 2026): clearer, colour-blind-checked colours for the trend chart only.
+const TREND_CLS: Record<UtilStatus, string> = { B: styles.tB, PB: styles.tPB, NB: styles.tNB, MX: styles.tMX, OH: styles.tOH, NA: styles.tNA };
+
 export function ResourceUtilisationPage() {
   const now = new Date();
   // YEAR + MONTH (Dec 2026): opens on the current year and month; month can be ALL.
@@ -113,7 +116,7 @@ export function ResourceUtilisationPage() {
   const resetPage = () => setPage(1);
 
   const CARD_TIP: Record<UtilStatus, string> = {
-    B: 'All of their project allocations are Billable.',
+    B: 'All of their project allocations are Billable, or they work at a client location.',
     PB: 'All of their project allocations are Partial billable.',
     NB: 'All of their project allocations are Non-billable.',
     MX: 'Allocated to projects of different types (e.g. one Billable and one Non-billable). Hover a person\'s month to see the projects.',
@@ -189,42 +192,66 @@ export function ResourceUtilisationPage() {
         <p className={styles.sub}>{rows.length} resources · {isAll ? <>MTD is <b>{MONTHS[lastMonth]} {year}</b>, YTD is <b>{ytdFrom} to {MONTHS[lastMonth]}</b> · <b>{mtdAll.NA}</b> not allocated to any project</> : <>showing <b>{periodLabel}</b> · <b>{m.NA}</b> not allocated to any project</>}{noStatus > 0 ? ` · ${noStatus} not in the app yet in ${MONTHS[month]}` : ''}.</p>
 
         <div className={kpi.kpis}>
-          {card('B', kpi.g, 'checkCircle')}
-          {card('PB', kpi.p, 'halfCircle')}
-          {card('NB', '', 'minusCircle')}
-          {card('MX', kpi.a, 'grid')}
-          {card('OH', '', 'users')}
-          {card('NA', '', 'userX')}
+          {card('B', styles.kB, 'checkCircle')}
+          {card('PB', styles.kPB, 'halfCircle')}
+          {card('NB', styles.kNB, 'minusCircle')}
+          {card('MX', styles.kMX, 'grid')}
+          {card('OH', styles.kOH, 'users')}
+          {card('NA', styles.kNA, 'userX')}
         </div>
 
         <div className={styles.section}>
-          <div className={styles.sectionHead}><h2>Monthly trend (headcount)</h2><span className={styles.note}>Hover a bar for the numbers</span></div>
+          {/* TREND (Dec 2026): All = stacked bar per month; one month = one column per
+              billing type for that month. Trend-only colours (TREND_CLS) - other views unchanged. */}
+          <div className={styles.sectionHead}>
+            <h2>{isAll ? 'Monthly trend (headcount)' : `${MONTHS[month]} ${year} (headcount)`}</h2>
+            <span className={styles.note}>Hover a bar for the numbers</span>
+          </div>
           <div className={`${md.card} ${styles.chartCard}`}>
-            <div className={styles.trend}>
-              {MONTHS.map((n, i) => {
-                const full = count(rows.map((r) => statusAt(r, i)));
-                // Only the picked billing type is drawn; the bar keeps the same scale.
-                const c = type ? { ...full, ...Object.fromEntries(STATUSES.filter((s) => s !== type).map((s) => [s, 0])) } as Counts : full;
-                const max = Math.max(rows.length, 1);
-                // One month picked: only that month's bar is drawn.
-                const off = !isAll && i !== month;
-                const tip = off ? <>{n}: pick this month or All to see it</> : <>{shown.map((s) => <div key={s}>{LABEL[s]}: <b>{c[s]}</b></div>)}</>;
-                return (
-                  <div key={n} className={`${styles.trendCol} ${i > lastMonth ? styles.future : ''} ${sel.includes(i) && !isAll ? styles.selMonth : ''}`}>
-                    <HoverTip tip={tip}>
-                      <div className={styles.stack}>
-                        {!off && STATUSES.map((s) => {
-                          const h = segHeight(c, s, max);
-                          return <i key={s} className={styles[s]} style={{ height: h }}>{c[s] > 0 ? c[s] : ''}</i>;
-                        })}
-                      </div>
-                    </HoverTip>
-                    {n}
-                  </div>
-                );
-              })}
-            </div>
-            <div className={styles.legend}>{shown.map((s) => <span key={s}><i className={styles[s]} />{LABEL[s]}</span>)}</div>
+            {isAll ? (
+              <div className={styles.trend}>
+                {MONTHS.map((n, i) => {
+                  const full = count(rows.map((r) => statusAt(r, i)));
+                  // Only the picked billing type is drawn; the bar keeps the same scale.
+                  const c = type ? { ...full, ...Object.fromEntries(STATUSES.filter((s) => s !== type).map((s) => [s, 0])) } as Counts : full;
+                  const max = Math.max(rows.length, 1);
+                  const tip = <>{shown.map((s) => <div key={s}>{LABEL[s]}: <b>{c[s]}</b></div>)}</>;
+                  return (
+                    <div key={n} className={`${styles.trendCol} ${i > lastMonth ? styles.future : ''}`}>
+                      <HoverTip tip={tip}>
+                        <div className={styles.stack}>
+                          {STATUSES.map((s) => {
+                            const h = segHeight(c, s, max);
+                            return <i key={s} className={TREND_CLS[s]} style={{ height: h }}>{c[s] > 0 ? c[s] : ''}</i>;
+                          })}
+                        </div>
+                      </HoverTip>
+                      {n}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (() => {
+              const c = count(rows.map((r) => statusAt(r, month)));
+              const top = Math.max(1, ...shown.map((s) => c[s]));
+              return (
+                <div className={styles.cols}>
+                  {shown.map((s) => (
+                    <div key={s} className={styles.colItem}>
+                      <HoverTip tip={<>{LABEL[s]}: <b>{c[s]}</b> · {share(c, s)}</>}>
+                        <div className={styles.colArea}>
+                          <span className={styles.colVal}>{c[s]}</span>
+                          <i className={TREND_CLS[s]} style={{ height: `${(c[s] / top) * 100}%` }} />
+                        </div>
+                      </HoverTip>
+                      <span className={styles.colLabel}>{LABEL[s]}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            {/* One month: each column is already labelled, so no legend. */}
+            {isAll && <div className={styles.legend}>{shown.map((s) => <span key={s}><i className={TREND_CLS[s]} />{LABEL[s]}</span>)}</div>}
           </div>
         </div>
 

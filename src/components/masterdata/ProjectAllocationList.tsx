@@ -17,10 +17,11 @@ const CLASSIFICATION_LABEL: Record<TimeEntryClassification, string> = {
 };
 
 /** An allocation is only ready to save once every field the classification
- * requires is actually filled in — Billable/NonBillable need a category,
- * PartialBillable takes none. */
+ * requires is actually filled in — Billable needs a category. OH for
+ * Non-billable is optional (Dec 2026); PartialBillable takes none. */
+const categoryRequired = (a: EmployeeProjectAllocationInput) => a.classification === 'Billable';
 export function allocationIsComplete(a: EmployeeProjectAllocationInput): boolean {
-  return CATEGORY_OPTIONS[a.classification].length === 0 || a.billingCategory !== null;
+  return !categoryRequired(a) || a.billingCategory !== null;
 }
 
 interface ProjectAllocationListProps {
@@ -90,7 +91,8 @@ export function ProjectAllocationList({ projects, value, onChange, maxHeight = 2
                         key={opt}
                         type="button"
                         className={allocation.billingCategory === opt ? styles.on : ''}
-                        onClick={() => update(p.id, { billingCategory: opt })}
+                        // Optional category (OH): click again to clear it.
+                        onClick={() => update(p.id, { billingCategory: !categoryRequired(allocation) && allocation.billingCategory === opt ? null : opt })}
                       >
                         {opt}
                       </button>

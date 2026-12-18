@@ -19,11 +19,12 @@
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
-.B { background: var(--billable); }
-.PB { background: var(--partial); }
-.NB { background: var(--nonbill); }
-.MX { background: #0E9384; }
-.OH { background: #7A6FC4; }
+/* COLOURS (Dec 2026): clearer, colour-blind-checked set used by every view on this page. */
+.B { background: #17B26A; }
+.PB { background: #257DE0; }
+.NB { background: #F47230; }
+.MX { background: #6A4CE2; }
+.OH { background: #F2A600; }
 .NA { background: #D9DCE3; color: var(--slate) !important; }
 
 .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -54,3 +55,29 @@
 /* HEADER ALIGNMENT (Dec 2026): number column headings line up with their
    right-aligned numbers (the table's own "th { text-align: left }" won before). */
 th.num { text-align: right !important; }
+
+/* TREND COLOURS (Dec 2026): trend chart only - the other views keep their colours. */
+.tB { background: #17B26A; color: #053321 !important; }
+.tPB { background: #257DE0; }
+.tNB { background: #F47230; color: #4A1B0C !important; }
+.tMX { background: #6A4CE2; }
+.tOH { background: #F2A600; color: #412402 !important; }
+.tNA { background: #D9DCE3; color: var(--slate) !important; }
+
+/* ONE MONTH (Dec 2026): one column per billing type. */
+.cols { display: flex; justify-content: space-around; align-items: flex-end; padding: 10px 10px 0; position: relative; }
+.cols::after { content: ''; position: absolute; left: 0; right: 0; bottom: 26px; border-top: 1px solid var(--ruleStrong); }
+.colItem { display: flex; flex-direction: column; align-items: center; width: 110px; }
+.colArea { height: 240px; width: 72px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: help; }
+.colArea i { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; display: block; }
+.colVal { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.colLabel { margin-top: 8px; line-height: 18px; font-size: var(--fs-xs); color: var(--slate); white-space: nowrap; }
+
+/* Dark text on the light fills (chips, stacked segments) so the codes stay readable. */
+.chip.B, .stack i.B { color: #053321; }
+.chip.NB, .stack i.NB { color: #4A1B0C; }
+.chip.OH, .stack i.OH { color: #412402; }
+
+/* Summary cards: icon tile in the same colour as its type. */
+.kB { --tile: #17B26A; } .kPB { --tile: #257DE0; } .kNB { --tile: #F47230; }
+.kMX { --tile: #6A4CE2; } .kOH { --tile: #F2A600; } .kNA { --tile: #9AA0AB; }
