@@ -1,4 +1,7 @@
-import { http } from './httpClient';
+import { http, ApiError } from './httpClient';
+import { getAuthHeaders } from './authBridge';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 import type { TeamComplianceRowDto } from './types';
 
 /** NOTIFY NOT STARTED (Dec 2026). Item status: Sent, Failed, NoEmail,
@@ -37,6 +40,16 @@ export const teamApi = {
     http.get<TeamComplianceRowDto[]>(`/api/team/compliance/all?weekStart=${weekStart}`),
   /** CLIENT LOCATION (Dec 2026): people at a client location in the same scope (not in Team Compliance). */
   getClientLocationCount: () => http.get<number>('/api/team/client-location-count'),
+  /** TEAM COMPLIANCE DOWNLOAD (Dec 2026): the week as Excel (Summary + Task details). */
+  async downloadComplianceExcel(weekStart: string): Promise<Blob> {
+    const authHeaders = await getAuthHeaders();
+    const response = await fetch(`${API_BASE_URL}/api/team/compliance/export?weekStart=${weekStart}`, { method: 'GET', headers: { ...authHeaders } });
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => null);
+      throw new ApiError(response.status, errorBody?.title ?? 'Could not download the file.');
+    }
+    return response.blob();
+  },
   /** NOTIFY NOT STARTED (Dec 2026): admin's "Notify" button - emails the listed
    * people whose timesheet for the week is Not Started. */
   notifyNotStarted: (weekStart: string, employeeCodes: string[]) =>

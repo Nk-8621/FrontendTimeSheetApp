@@ -7,7 +7,6 @@ import { WeekDetailTable } from '../components/timesheet/WeekDetailTable';
 import { useTeamCompliance } from '../hooks/api/useTeam';
 import { useWeekDetail } from '../hooks/api/useApprovals';
 import { mondayOf, addDays, toISO, weekDays } from '../lib/dates';
-import { downloadCsv } from '../lib/csv';
 import type { TeamComplianceRowDto } from '../api/types';
 import controls from '../styles/controls.module.css';
 import queueStyles from '../components/approvals/ApprovalQueue.module.css';
@@ -331,22 +330,27 @@ export function TeamCompliancePage() {
   const pctBillable = totalHours ? Math.round((totalBillable / totalHours) * 100) : 0;
   const pctPartialBillable = totalHours ? Math.round((totalPartialBillable / totalHours) * 100) : 0;
 
-  /** One row per person, for the week currently on screen - the same
-   * per-employee totals already shown in the grid below, not the day-by-day
-   * detail. Whether to also offer a line-by-line export is a separate
-   * conversation for later. */
-  function handleExportSummary() {
+  /** TEAM COMPLIANCE DOWNLOAD (Dec 2026): Excel with two tabs - Summary (one row per
+   * person, with reporting manager and leaves taken) and Task details (every task
+   * line, Not Started people in red, leave days marked L). Whole scope for the week,
+   * whatever the filters on screen. Replaces the earlier CSV. */
+  const [isDownloading, setIsDownloading] = useState(false);
+  async function handleExportSummary() {
     if (!rows || rows.length === 0) return;
-    downloadCsv(
-      `team-compliance-summary-${weekStart}.csv`,
-      ['Employee Code', 'Name', 'Designation', 'Department', 'Reporting manager', 'Total Hours', 'Capacity Hours', 'Billable Hours', 'Partial billable Hours', 'Non-billable Hours', 'Bill %', 'Status'],
-      rows.map((r) => [
-        r.employeeCode, r.fullName, r.designation, r.departmentName, r.managerName ?? '',
-        r.totalHours, r.capacityHours, r.billableHours, r.partialBillableHours, r.nonBillableHours,
-        r.totalHours ? Math.round((r.billableHours / r.totalHours) * 100) : 0,
-        r.status,
-      ]),
-    );
+    setIsDownloading(true);
+    try {
+      const blob = await teamApi.downloadComplianceExcel(weekStart);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Team-Compliance-${weekStart}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Could not download the file', 'bad');
+    } finally {
+      setIsDownloading(false);
+    }
   }
 
   return (
@@ -455,8 +459,8 @@ export function TeamCompliancePage() {
                   {statusFilter === 'PendingL1' ? 'Notify Level 1 approvers' : 'Notify'}
                 </button>
               )}
-              <button style={notifyButtonShown ? undefined : { marginLeft: 'auto' }} className={controls.btn} onClick={handleExportSummary} disabled={rows.length === 0}>
-                Download weekly summary (CSV)
+              <button style={notifyButtonShown ? undefined : { marginLeft: 'auto' }} className={controls.btn} onClick={handleExportSummary} disabled={rows.length === 0 || isDownloading}>
+                {isDownloading ? 'Downloading…' : 'Download weekly summary (Excel)'}
               </button>
             </div>
 
