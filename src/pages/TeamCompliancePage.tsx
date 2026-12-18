@@ -75,7 +75,7 @@ interface TeamComplianceRowProps {
   onProjects?: () => void;
 }
 
-function TeamComplianceRow({ row, weekStart, onProjects }: TeamComplianceRowProps) {
+function TeamComplianceRow({ row, weekStart, onProjects, showManager = false }: TeamComplianceRowProps & { showManager?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const { data: detail, isLoading: isDetailLoading } = useWeekDetail(row.employeeCode, weekStart, isOpen);
 
@@ -110,7 +110,11 @@ function TeamComplianceRow({ row, weekStart, onProjects }: TeamComplianceRowProp
             </div>
           </div>
         </td>
-        <td style={{ padding: '9px 14px', borderTop: '1px solid var(--rule)', fontSize: 'var(--fs-xs)', color: 'var(--slate)', overflowWrap: 'anywhere' }}>{row.departmentName}</td>
+        <td style={{ padding: '9px 14px', borderTop: '1px solid var(--rule)', fontSize: 'var(--fs-xs)', color: 'var(--slate)', overflowWrap: 'anywhere' }}>
+          {row.departmentName}
+          {/* REPORTING MANAGER (Dec 2026) */}
+          {showManager && row.managerName && <div style={{ fontSize: 'var(--fs-2xs)', marginTop: 2 }}>Reports to: {row.managerName}</div>}
+        </td>
         {row.dailyHours.map((h, i) => {
           const leaveHalf = row.dailyLeaveHalf[i];
           return (
@@ -174,6 +178,8 @@ export function TeamCompliancePage() {
   const { data: rows, isError } = useTeamCompliance(weekStart);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(''); // '' = all statuses
+  // REPORTING MANAGER (Dec 2026): '' = all managers.
+  const [managerFilter, setManagerFilter] = useState('');
   // PEOPLE BY BILLING (Dec 2026): click a count to list those people below ('' = all).
   const [billingFilter, setBillingFilter] = useState('');
   const today = toISO(new Date());
@@ -212,10 +218,16 @@ export function TeamCompliancePage() {
   // STATUS FILTER (Dec 2026): same idea - filters only the table.
   const visibleRows = (rows ?? []).filter((r) =>
     (!statusFilter || r.status === statusFilter) &&
+    (!managerFilter || (r.managerName ?? '') === managerFilter) &&
     (!searchText ||
-    [r.fullName, r.employeeCode, r.designation, r.departmentName]
+    [r.fullName, r.employeeCode, r.designation, r.departmentName, r.managerName ?? '']
       .some((v) => v?.toLowerCase().includes(searchText))));
   // NEVER NOTIFY (Dec 2026): people on the backend's exclude list are not offered.
+  // REPORTING MANAGER (Dec 2026): dropdown options - every manager in the list, A-Z, with a count.
+  const managerOptions = Object.entries((rows ?? []).reduce<Record<string, number>>((m, r) => {
+    if (r.managerName) m[r.managerName] = (m[r.managerName] ?? 0) + 1;
+    return m;
+  }, {})).sort(([a], [b]) => a.localeCompare(b));
   const notStartedRows = (rows ?? []).filter((r) => r.status === 'NotStarted' && !r.excludedFromNotify);
   const draftRows = (rows ?? []).filter((r) => r.status === 'Draft' && !r.excludedFromNotify);
   const pendingL1Count = (rows ?? []).filter((r) => r.status === 'PendingL1').length;
@@ -327,9 +339,9 @@ export function TeamCompliancePage() {
     if (!rows || rows.length === 0) return;
     downloadCsv(
       `team-compliance-summary-${weekStart}.csv`,
-      ['Employee Code', 'Name', 'Designation', 'Department', 'Total Hours', 'Capacity Hours', 'Billable Hours', 'Partial billable Hours', 'Non-billable Hours', 'Bill %', 'Status'],
+      ['Employee Code', 'Name', 'Designation', 'Department', 'Reporting manager', 'Total Hours', 'Capacity Hours', 'Billable Hours', 'Partial billable Hours', 'Non-billable Hours', 'Bill %', 'Status'],
       rows.map((r) => [
-        r.employeeCode, r.fullName, r.designation, r.departmentName,
+        r.employeeCode, r.fullName, r.designation, r.departmentName, r.managerName ?? '',
         r.totalHours, r.capacityHours, r.billableHours, r.partialBillableHours, r.nonBillableHours,
         r.totalHours ? Math.round((r.billableHours / r.totalHours) * 100) : 0,
         r.status,
@@ -411,6 +423,11 @@ export function TeamCompliancePage() {
                   aria-label="Search team members"
                 />
               </div>
+              {/* REPORTING MANAGER (Dec 2026): admins only - a manager already sees just their own people. */}
+              {isAdmin && <select className={controls.select} style={{ width: 240 }} value={managerFilter} onChange={(e) => setManagerFilter(e.target.value)} aria-label="Filter by reporting manager">
+                <option value="">All managers</option>
+                {managerOptions.map(([name, n]) => <option key={name} value={name}>{name} ({n})</option>)}
+              </select>}
               {/* Shown only to admins, and only while the status filter is Not Started, Draft or Pending L1. */}
               {notifyButtonShown && (
                 <span className={styles.lastNotified} title="Last Notify sent for this status and week">
@@ -501,7 +518,7 @@ export function TeamCompliancePage() {
                       </div></td></tr>
                     ) : (
                       tableRows.map((row) => (
-                        <TeamComplianceRow key={row.employeeCode} row={row} weekStart={weekStart} onProjects={canEditAllocations ? () => openProjects(row) : undefined} />
+                        <TeamComplianceRow key={row.employeeCode} row={row} weekStart={weekStart} showManager={isAdmin} onProjects={canEditAllocations ? () => openProjects(row) : undefined} />
                       ))
                     )
                   )}

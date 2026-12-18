@@ -565,6 +565,8 @@ export interface TeamComplianceRowDto {
   nonBillableHours: number;
   /** NEVER NOTIFY (Dec 2026): never offered in the Notify box. */
   excludedFromNotify?: boolean;
+  /** REPORTING MANAGER (Dec 2026): the employee's direct manager. */
+  managerName?: string | null;
 }
 
 /** One logged line, with every level of the hierarchy resolved to a display
