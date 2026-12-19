@@ -26,6 +26,8 @@ export function MyTimesheetsPage() {
                 <th style={{ textAlign: 'right' }}>Total</th>
                 <th style={{ textAlign: 'right' }}>Billable</th>
                 <th style={{ textAlign: 'right' }}>Partial billable</th>
+                <th style={{ textAlign: 'right' }}>Non-billable</th>
+                <th style={{ textAlign: 'right' }}>Leaves</th>
                 <th style={{ textAlign: 'right' }}>Submitted On</th>
                 <th />
               </tr>
@@ -33,7 +35,7 @@ export function MyTimesheetsPage() {
             <tbody>
               {weeks.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={9}>
                     <div className={styles.empty}>No timesheet history yet — log some hours on My Timesheet to get started.</div>
                   </td>
                 </tr>
@@ -45,6 +47,9 @@ export function MyTimesheetsPage() {
                     <td className="num" style={{ textAlign: 'right' }}>{w.totalHours.toFixed(1)} h</td>
                     <td className="num" style={{ textAlign: 'right' }}>{w.billableHours.toFixed(1)} h</td>
                     <td className="num" style={{ textAlign: 'right' }}>{w.partialBillableHours.toFixed(1)} h</td>
+                    <td className="num" style={{ textAlign: 'right' }}>{(w.nonBillableHours ?? Math.max(0, w.totalHours - w.billableHours - w.partialBillableHours)).toFixed(1)} h</td>
+                    {/* Leave days that week (half day = 0.5), or "–" when none. */}
+                    <td className="num" style={{ textAlign: 'right' }}>{w.leaveDays ? `${w.leaveDays} ${w.leaveDays === 1 ? 'day' : 'days'}` : '–'}</td>
                     <td className="num" style={{ textAlign: 'right', color: 'var(--slate)' }}>
                       {w.submittedAt ? new Date(w.submittedAt).toLocaleDateString() : '—'}
                     </td>

@@ -536,6 +536,9 @@ export interface WeekHistoryItemDto {
   billableHours: number;
   partialBillableHours: number;
   submittedAt: string | null;
+  /** ALL TIMESHEETS (Dec 2026): Non-billable hours and leave days that week. */
+  nonBillableHours?: number;
+  leaveDays?: number;
 }
 
 export interface NotificationDto {
