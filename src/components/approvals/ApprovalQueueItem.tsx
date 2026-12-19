@@ -103,22 +103,24 @@ export function ApprovalQueueItem({ item, level2, readOnly = false }: ApprovalQu
           ▶
         </button>
         <div className={styles.avatar}>{initialsOf(item.fullName)}</div>
-        <div style={{ minWidth: 170 }}>
+        {/* FIXED COLUMNS (Dec 2026): every card uses the same column widths, so week,
+            hours and billable split line up from one employee to the next. */}
+        <div style={{ flex: '0 0 270px', minWidth: 0 }}>
           <div className={styles.name}>{item.fullName}</div>
           <div className={styles.mt}>{item.designation} · {item.departmentName}</div>
           {item.level2ApproverName && (
             <div className={styles.mt}>Level 2: <b>{item.level2ApproverName}</b></div>
           )}
         </div>
-        <div style={{ minWidth: 150 }}>
+        <div style={{ flex: '0 0 150px' }}>
           <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{dayMonth(item.weekStartDate)} – {dayMonth(addDays(item.weekStartDate, 6))}</div>
           <div className={styles.mt}>Submitted {item.submittedAt ? new Date(item.submittedAt).toLocaleDateString() : '—'}</div>
         </div>
-        <div style={{ minWidth: 96 }}>
+        <div style={{ flex: '0 0 120px' }}>
           <div className="num" style={{ fontSize: 'var(--fs-lg)', fontWeight: 600 }}>{item.totalHours.toFixed(1)} h</div>
           <div className={styles.mt}>{item.projectCount} project{item.projectCount !== 1 ? 's' : ''} · {item.lineCount} lines</div>
         </div>
-        <div style={{ minWidth: 120 }}>
+        <div style={{ flex: '0 0 170px' }}>
           <div className={styles.bar}>
             <i style={{ width: `${item.totalHours ? (item.billableHours / item.totalHours) * 100 : 0}%`, background: 'var(--billable)', display: 'block', height: '100%' }} />
             <i style={{ width: `${item.totalHours ? (item.partialBillableHours / item.totalHours) * 100 : 0}%`, background: 'var(--partial)', display: 'block', height: '100%' }} />
