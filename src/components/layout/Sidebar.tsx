@@ -92,7 +92,8 @@ export function Sidebar({ open, onClose, collapsed = false, onToggleCollapse }: 
           <button
             type="button"
             className={styles.collapseBtn}
-            onClick={onToggleCollapse}
+            // Release focus so the menu collapses straight away (Dec 2026).
+            onClick={(e) => { e.currentTarget.blur(); onToggleCollapse(); }}
             title={collapsed ? 'Keep menu open' : 'Collapse menu'}
             aria-label={collapsed ? 'Keep menu open' : 'Collapse menu'}
             aria-pressed={collapsed}

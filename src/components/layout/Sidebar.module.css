@@ -227,9 +227,10 @@
     justify-content: center;
   }
 
-  /* Slide open over the page on hover / keyboard focus. */
+  /* Slide open over the page on hover / keyboard focus. Keyboard only
+     (:focus-visible) - a mouse click must not keep it open (Dec 2026). */
   .side.collapsed:hover,
-  .side.collapsed:focus-within {
+  .side.collapsed:has(:focus-visible) {
     width: var(--sideOpenW, 200px);
     background: var(--cardBg, var(--paper));
     backdrop-filter: var(--glassBlur, none);
@@ -239,21 +240,21 @@
   }
   .side.collapsed:hover .txt,
   .side.collapsed:hover .label,
-  .side.collapsed:focus-within .txt,
-  .side.collapsed:focus-within .label {
+  .side.collapsed:has(:focus-visible) .txt,
+  .side.collapsed:has(:focus-visible) .label {
     display: block;
   }
   .side.collapsed:hover .section + .section,
-  .side.collapsed:focus-within .section + .section {
+  .side.collapsed:has(:focus-visible) .section + .section {
     margin: 0;
   }
   .side.collapsed:hover .item,
-  .side.collapsed:focus-within .item {
+  .side.collapsed:has(:focus-visible) .item {
     justify-content: flex-start;
     padding: 0 8px;
   }
   .side.collapsed:hover .count,
-  .side.collapsed:focus-within .count {
+  .side.collapsed:has(:focus-visible) .count {
     position: static;
     min-width: 24px;
     padding: 1px 7px;
@@ -261,12 +262,12 @@
     line-height: normal;
   }
   .side.collapsed:hover .collapseBtn,
-  .side.collapsed:focus-within .collapseBtn {
+  .side.collapsed:has(:focus-visible) .collapseBtn {
     justify-content: flex-start;
     padding: 0 10px;
   }
   .side.collapsed:hover .brand,
-  .side.collapsed:focus-within .brand {
+  .side.collapsed:has(:focus-visible) .brand {
     padding: 0 4px;
     justify-content: flex-start;
   }
