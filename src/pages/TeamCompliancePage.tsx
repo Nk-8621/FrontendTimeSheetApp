@@ -403,12 +403,13 @@ export function TeamCompliancePage() {
             <div className={styles.billingStrip}>
               <HoverTip tip="Each person is counted once, by the billing type on their project allocations for this month - the same as Insights > Resource Utilisation."><span className={styles.billingTitle}>People by billing <span className={styles.infoDot}>i</span></span></HoverTip>
               {/* Same colours as Resource Utilisation (Ocean Teal). */}
-              {([['B', '#2A9D8F'], ['PB', '#74C7BA'], ['NB', '#E38B9E'], ['MX', '#BFE6DF'], ['OH', '#A5AFBA'], ['NA', '#E7EBEE']] as const).map(([k, colour]) => (
+              {/* Overhead is for admins only - a manager's strip leaves it out (Dec 2026). */}
+              {([['B', '#2A9D8F'], ['PB', '#74C7BA'], ['NB', '#E38B9E'], ['MX', '#BFE6DF'], ['OH', '#A5AFBA'], ['NA', '#E7EBEE']] as const).filter(([k]) => isAdmin || k !== 'OH').map(([k, colour]) => (
                 <button key={k} type="button" className={`${styles.billingItem} ${billingFilter === k ? styles.billingActive : ''}`} aria-pressed={billingFilter === k} onClick={() => setBillingFilter((f) => (f === k ? '' : k))}><i style={{ background: colour }} />{BILLING_LABEL[k]} <b>{billingCounts[k]}</b></button>
               ))}
               {billingFilter
                 ? <button type="button" className={styles.billingClear} onClick={() => setBillingFilter('')}>Showing {BILLING_LABEL[billingFilter]} only · Show all ✕</button>
-                : <span className={styles.billingTotal}>{util.isLoading ? 'Loading…' : `${rows.length - billingCounts.none} people · ${MONTH_NAMES[utilMonth]} allocations · click a count to list them`}</span>}
+                : <span className={styles.billingTotal}>{util.isLoading ? 'Loading…' : `${rows.length - billingCounts.none - (isAdmin ? 0 : billingCounts.OH)} people · ${MONTH_NAMES[utilMonth]} allocations · click a count to list them`}</span>}
             </div>
             )}
 
