@@ -19,13 +19,13 @@
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
-/* COLOURS (Dec 2026): clearer, colour-blind-checked set used by every view on this page. */
-.B { background: #17B26A; }
-.PB { background: #257DE0; }
-.NB { background: #F47230; }
-.MX { background: #6A4CE2; }
-.OH { background: #F2A600; }
-.NA { background: #D9DCE3; color: var(--slate) !important; }
+/* COLOURS (Dec 2026): Ocean Teal theme - billing in teal shades, rose for Non-billable, greys for Overhead / Not allocated. */
+.B { background: #2A9D8F; }
+.PB { background: #74C7BA; }
+.NB { background: #E38B9E; }
+.MX { background: #BFE6DF; }
+.OH { background: #A5AFBA; }
+.NA { background: #E7EBEE; color: #4A5563 !important; }
 
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .mix { display: flex; height: 12px; min-width: 140px; border-radius: 3px; overflow: hidden; background: var(--rule); }
@@ -57,12 +57,12 @@
 th.num { text-align: right !important; }
 
 /* TREND COLOURS (Dec 2026): trend chart only - the other views keep their colours. */
-.tB { background: #17B26A; color: #053321 !important; }
-.tPB { background: #257DE0; }
-.tNB { background: #F47230; color: #4A1B0C !important; }
-.tMX { background: #6A4CE2; }
-.tOH { background: #F2A600; color: #412402 !important; }
-.tNA { background: #D9DCE3; color: var(--slate) !important; }
+.tB { background: #2A9D8F; color: #FFFFFF !important; }
+.tPB { background: #74C7BA; color: #0E3D37 !important; }
+.tNB { background: #E38B9E; color: #5A1626 !important; }
+.tMX { background: #BFE6DF; color: #0E3D37 !important; }
+.tOH { background: #A5AFBA; color: #1F2937 !important; }
+.tNA { background: #E7EBEE; color: #4A5563 !important; }
 
 /* ONE MONTH (Dec 2026): one column per billing type. */
 .cols { display: flex; justify-content: space-around; align-items: flex-end; padding: 10px 10px 0; position: relative; }
@@ -74,10 +74,12 @@ th.num { text-align: right !important; }
 .colLabel { margin-top: 8px; line-height: 18px; font-size: var(--fs-xs); color: var(--slate); white-space: nowrap; }
 
 /* Dark text on the light fills (chips, stacked segments) so the codes stay readable. */
-.chip.B, .stack i.B { color: #053321; }
-.chip.NB, .stack i.NB { color: #4A1B0C; }
-.chip.OH, .stack i.OH { color: #412402; }
+.chip.B, .stack i.B { color: #FFFFFF; }
+.chip.PB, .stack i.PB { color: #0E3D37; }
+.chip.NB, .stack i.NB { color: #5A1626; }
+.chip.MX, .stack i.MX { color: #0E3D37; }
+.chip.OH, .stack i.OH { color: #1F2937; }
 
 /* Summary cards: icon tile in the same colour as its type. */
-.kB { --tile: #17B26A; } .kPB { --tile: #257DE0; } .kNB { --tile: #F47230; }
-.kMX { --tile: #6A4CE2; } .kOH { --tile: #F2A600; } .kNA { --tile: #9AA0AB; }
+.kB { --tile: #2A9D8F; } .kPB { --tile: #74C7BA; } .kNB { --tile: #E38B9E; }
+.kMX { --tile: #BFE6DF; } .kOH { --tile: #A5AFBA; } .kNA { --tile: #E7EBEE; }
