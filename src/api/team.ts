@@ -40,6 +40,9 @@ export const teamApi = {
     http.get<TeamComplianceRowDto[]>(`/api/team/compliance/all?weekStart=${weekStart}`),
   /** CLIENT LOCATION (Dec 2026): people at a client location in the same scope (not in Team Compliance). */
   getClientLocationCount: () => http.get<number>('/api/team/client-location-count'),
+  /** PEOPLE BY BILLING (Dec 2026): allocation billing type per person for a month (1-12), caller's team only. */
+  getBillingStatus: (year: number, month: number) =>
+    http.get<{ employeeCode: string; status: string | null }[]>(`/api/team/billing-status?year=${year}&month=${month}`),
   /** TEAM COMPLIANCE DOWNLOAD (Dec 2026): the week as Excel (Summary + Task details). */
   async downloadComplianceExcel(weekStart: string, manager?: string): Promise<Blob> {
     const authHeaders = await getAuthHeaders();

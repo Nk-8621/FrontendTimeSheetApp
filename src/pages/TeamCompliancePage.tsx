@@ -172,6 +172,8 @@ function TeamComplianceRow({ row, weekStart, onProjects, showManager = false }: 
   );
 }
 
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 export function TeamCompliancePage() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(toISO(new Date())));
   const { data: rows, isError } = useTeamCompliance(weekStart);
@@ -184,12 +186,12 @@ export function TeamCompliancePage() {
   const today = toISO(new Date());
   // NOTIFY NOT STARTED (Dec 2026): admin-only button that emails everyone
   // whose week is Not Started, after a confirmation listing them.
-  const { isAdmin, nav } = useSession();
+  const { isAdmin } = useSession();
   // CLIENT LOCATION (Dec 2026): shown on the "Nothing logged" card; they're not in scope.
   const clientLocation = useQuery({ queryKey: ['team-client-location', isAdmin], queryFn: teamApi.getClientLocationCount });
-  // PEOPLE BY BILLING (Dec 2026): shown to the same people as Insights > Resource
-  // Utilisation (backend list Common/ResourceUtilisationAccess.cs - CBT1268 for now).
-  const showBillingStrip = nav.includes('util');
+  // PEOPLE BY BILLING (Dec 2026): shown to everyone on Team Compliance - each manager
+  // sees their own team's billability (the backend limits it to their direct reports).
+  const showBillingStrip = true;
   const { toast, openDrawer, closeDrawer } = useUI();
   // LEAD BILLING-TYPE CHANGE (Dec 2026): admins + the leads in the backend list
   // (Common/AllocationEditAccess.cs) get a "Projects" button on each row.
@@ -301,29 +303,23 @@ export function TeamCompliancePage() {
   const totalCapacity = rows?.reduce((sum, r) => sum + r.capacityHours, 0) ?? 0;
   const totalBillable = rows?.reduce((sum, r) => sum + r.billableHours, 0) ?? 0;
   const totalPartialBillable = rows?.reduce((sum, r) => sum + r.partialBillableHours, 0) ?? 0;
-  // PEOPLE BY BILLING (Dec 2026): each person counted once. A person with two or
-  // more billing types that are each at least 20% of their hours counts as Mixed;
-  // otherwise they count under the type with most of their hours.
-  const MIXED_SHARE = 0.2;
-  const billingOf = (r: TeamComplianceRowDto) => {
-    if (r.totalHours <= 0) return 'none';
-    const parts = [['B', r.billableHours], ['PB', r.partialBillableHours], ['NB', r.nonBillableHours]] as const;
-    const sum = parts.reduce((s, [, h]) => s + h, 0) || 1;
-    const big = parts.filter(([, h]) => h / sum >= MIXED_SHARE).map(([k]) => k);
-    if (big.length >= 2) return `MX:${big.join('+')}`;
-    return r.billableHours >= r.partialBillableHours && r.billableHours >= r.nonBillableHours ? 'B'
-      : r.partialBillableHours >= r.nonBillableHours ? 'PB' : 'NB';
-  };
-  const billingCounts = { B: 0, PB: 0, NB: 0, MX: 0, none: 0 } as Record<string, number>;
-  const mixedCombos: Record<string, number> = {};
-  (rows ?? []).forEach((r) => {
-    const k = billingOf(r);
-    if (k.startsWith('MX:')) { billingCounts.MX += 1; mixedCombos[k.slice(3)] = (mixedCombos[k.slice(3)] ?? 0) + 1; } else billingCounts[k] += 1;
+  // PEOPLE BY BILLING (Dec 2026): from each person's project allocations, the same
+  // status Insights > Resource Utilisation shows for the month of this week
+  // (B / PB / NB / MX / OH / NA) - not from the hours logged.
+  const utilYear = Number(weekStart.slice(0, 4));
+  const utilMonth = Number(weekStart.slice(5, 7)) - 1;
+  const util = useQuery({
+    queryKey: ['team-billing-status', utilYear, utilMonth, isAdmin],
+    queryFn: () => teamApi.getBillingStatus(utilYear, utilMonth + 1),
+    enabled: showBillingStrip,
+    staleTime: 5 * 60_000,
   });
-  const billingKey = (r: TeamComplianceRowDto) => { const k = billingOf(r); return k.startsWith('MX:') ? 'MX' : k; };
+  const statusByCode = new Map((util.data ?? []).map((u) => [u.employeeCode.toUpperCase(), u.status]));
+  const billingKey = (r: TeamComplianceRowDto) => statusByCode.get(r.employeeCode.toUpperCase()) ?? 'none';
+  const billingCounts = { B: 0, PB: 0, NB: 0, MX: 0, OH: 0, NA: 0, none: 0 } as Record<string, number>;
+  (rows ?? []).forEach((r) => { billingCounts[billingKey(r)] += 1; });
   const tableRows = billingFilter ? visibleRows.filter((r) => billingKey(r) === billingFilter) : visibleRows;
-  const BILLING_LABEL: Record<string, string> = { B: 'Billable', PB: 'Partial billable', NB: 'Non-billable', MX: 'Mixed' };
-  const COMBO_LABEL: Record<string, string> = { 'B+PB': 'Billable + Partial', 'B+NB': 'Billable + Non-billable', 'PB+NB': 'Partial + Non-billable', 'B+PB+NB': 'All three' };
+  const BILLING_LABEL: Record<string, string> = { B: 'Billable', PB: 'Partial billable', NB: 'Non-billable', MX: 'Mixed', OH: 'Overhead', NA: 'Not allocated' };
   const submittedCount = rows?.filter((r) => r.status !== 'Draft' && r.status !== 'Rejected' && r.status !== 'NotStarted').length ?? 0;
   const elapsedDays = days.filter((d) => d <= today).length;
   const pctOfCapacity = totalCapacity ? Math.round((totalHours / totalCapacity) * 100) : 0;
@@ -405,16 +401,14 @@ export function TeamCompliancePage() {
             {/* PEOPLE BY BILLING (Dec 2026): headcount, not hours. */}
             {showBillingStrip && (
             <div className={styles.billingStrip}>
-              <HoverTip tip="Each person is counted once: under Mixed when two or more billing types are each at least 20% of their hours, otherwise under the type with most of their hours."><span className={styles.billingTitle}>People by billing <span className={styles.infoDot}>i</span></span></HoverTip>
-              <button type="button" className={`${styles.billingItem} ${billingFilter === 'B' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'B'} onClick={() => setBillingFilter((f) => (f === 'B' ? '' : 'B'))}><i style={{ background: 'var(--billable)' }} />Billable <b>{billingCounts.B}</b></button>
-              <button type="button" className={`${styles.billingItem} ${billingFilter === 'PB' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'PB'} onClick={() => setBillingFilter((f) => (f === 'PB' ? '' : 'PB'))}><i style={{ background: 'var(--partial)' }} />Partial billable <b>{billingCounts.PB}</b></button>
-              <button type="button" className={`${styles.billingItem} ${billingFilter === 'NB' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'NB'} onClick={() => setBillingFilter((f) => (f === 'NB' ? '' : 'NB'))}><i style={{ background: 'var(--nonbill)' }} />Non-billable <b>{billingCounts.NB}</b></button>
-              <HoverTip tip={billingCounts.MX === 0 ? 'Nobody split their week between billing types.' : <>{Object.entries(mixedCombos).map(([k, n]) => <div key={k}>{COMBO_LABEL[k] ?? k}: <b>{n}</b></div>)}</>}>
-                <button type="button" className={`${styles.billingItem} ${styles.billingMixed} ${billingFilter === 'MX' ? styles.billingActive : ''}`} aria-pressed={billingFilter === 'MX'} onClick={() => setBillingFilter((f) => (f === 'MX' ? '' : 'MX'))}><i style={{ background: 'linear-gradient(135deg, var(--billable) 0 50%, var(--nonbill) 50% 100%)' }} />Mixed <b>{billingCounts.MX}</b></button>
-              </HoverTip>
+              <HoverTip tip="Each person is counted once, by the billing type on their project allocations for this month - the same as Insights > Resource Utilisation."><span className={styles.billingTitle}>People by billing <span className={styles.infoDot}>i</span></span></HoverTip>
+              {/* Same colours as Resource Utilisation (Ocean Teal). */}
+              {([['B', '#2A9D8F'], ['PB', '#74C7BA'], ['NB', '#E38B9E'], ['MX', '#BFE6DF'], ['OH', '#A5AFBA'], ['NA', '#E7EBEE']] as const).map(([k, colour]) => (
+                <button key={k} type="button" className={`${styles.billingItem} ${billingFilter === k ? styles.billingActive : ''}`} aria-pressed={billingFilter === k} onClick={() => setBillingFilter((f) => (f === k ? '' : k))}><i style={{ background: colour }} />{BILLING_LABEL[k]} <b>{billingCounts[k]}</b></button>
+              ))}
               {billingFilter
                 ? <button type="button" className={styles.billingClear} onClick={() => setBillingFilter('')}>Showing {BILLING_LABEL[billingFilter]} only · Show all ✕</button>
-                : <span className={styles.billingTotal}>{rows.length - billingCounts.none} people with hours · click a count to list them</span>}
+                : <span className={styles.billingTotal}>{util.isLoading ? 'Loading…' : `${rows.length - billingCounts.none} people · ${MONTH_NAMES[utilMonth]} allocations · click a count to list them`}</span>}
             </div>
             )}
 
