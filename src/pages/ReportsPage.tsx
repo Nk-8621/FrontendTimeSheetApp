@@ -163,8 +163,9 @@ export function ReportsPage() {
           <>
             <div className={kpiStyles.kpis}>
               <div className={`${kpiStyles.kpi} ${kpiStyles.a}`}>
-                <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="clock" /></span>Actual hours</div>
-                <div className={kpiStyles.v}>{data.actualHours.toFixed(0)}<small> h</small></div>
+                {/* HOURS LOGGED CARD (Dec 2026): hours logged / available hours of the people who fill a timesheet. */}
+                <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="clock" /></span>Hours logged</div>
+                <div className={kpiStyles.v}>{data.actualHours.toFixed(0)}<small>{data.totalAvailableHours ? ` / ${data.totalAvailableHours.toFixed(0)}` : ''} h</small></div>
                 <div className={kpiStyles.d}>{data.taskLineCount} task lines</div>
               </div>
               <div className={`${kpiStyles.kpi} ${kpiStyles.g}`}>

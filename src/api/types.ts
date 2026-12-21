@@ -641,6 +641,8 @@ export interface ReportsSummaryDto {
   resourcesReporting: number;
   /** RESOURCES CARD (Dec 2026): everyone expected to log in this period. */
   totalResources?: number;
+  /** HOURS LOGGED CARD (Dec 2026): available hours of the people who fill a timesheet, between the report's dates. */
+  totalAvailableHours?: number;
   projectsInScope: number;
   taskLineCount: number;
   departmentWise: ReportRollupRowDto[];
