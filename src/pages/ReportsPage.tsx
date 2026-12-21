@@ -11,6 +11,7 @@ import { useUI } from '../components/ui/UIProvider';
 import type { ReportApprovalStatus, ReportRollupRowDto } from '../api/types';
 import controls from '../styles/controls.module.css';
 import { Icon } from '../components/ui/Icon';
+import { StatusPill } from '../components/ui/StatusPill';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './Reports.module.css';
 
@@ -238,12 +239,22 @@ export function ReportsPage() {
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.billableHours, r.totalHours)}</td>
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.partialBillableHours, r.totalHours)}</td>
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.nonBillableHours, r.totalHours)}</td>
-                            <td className="num" style={{ textAlign: 'right', fontWeight: 600, color: 'var(--link)' }}>{r.resourceCount}</td>
+                            <td className="num" style={{ textAlign: 'right', fontWeight: 600, color: 'var(--link)' }}>
+                              {r.resourceCount}
+                              {/* REPORT NOT STARTED (Dec 2026) */}
+                              {(r.notStartedCount ?? 0) > 0 && (
+                                <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--clay)' }}>{r.notStartedCount} not started</div>
+                              )}
+                            </td>
                           </tr>
                           {isOpen && r.resources?.map((e) => (
-                            <tr key={rowId + e.key + e.subLabel} style={{ background: 'var(--paperAlt)' }}>
+                            <tr key={rowId + e.key + e.subLabel} style={{ background: e.notStarted ? 'var(--clayTint)' : 'var(--paperAlt)' }}>
                               <td style={{ paddingLeft: 46 }}>
-                                <div style={{ fontWeight: 500 }}>{e.key}</div>
+                                <div style={{ fontWeight: 500 }}>
+                                  {e.key}
+                                  {/* REPORT NOT STARTED (Dec 2026): nothing logged - shown with 0 h. */}
+                                  {e.notStarted && <span style={{ marginLeft: 8 }}><StatusPill status="NotStarted" /></span>}
+                                </div>
                                 {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}</div>}
                               </td>
                               <td className="num" style={{ textAlign: 'right' }}>{e.totalHours.toFixed(1)}</td>

@@ -625,6 +625,10 @@ export interface ReportRollupRowDto {
   resourceCount: number;
   /** The employees behind this row (Department / Customer / Project tabs). */
   resources?: ReportRollupRowDto[] | null;
+  /** REPORT NOT STARTED (Dec 2026): employee row - nothing logged (shown with 0 h). */
+  notStarted?: boolean;
+  /** REPORT NOT STARTED (Dec 2026): group row - how many of its people are Not Started. */
+  notStartedCount?: number;
 }
 
 export type ReportApprovalStatus = 'all' | 'sub' | 'ok';
