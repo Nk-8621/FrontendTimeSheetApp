@@ -4,7 +4,19 @@ import { useUI } from '../ui/UIProvider';
 import { ApiError } from '../../api/httpClient';
 import { useSession } from '../../session/SessionContext';
 import { EXCEL_UNDER_DEVELOPMENT, canUseExcel } from './excelAccess';
+import { weekLabel } from '../../lib/dates';
+import type { ExcelImportResult } from '../../api/timesheetImportTypes';
 import controls from '../../styles/controls.module.css';
+
+/** RE-UPLOAD (Dec 2026): e.g. "1 line added, 2 lines updated" ('' when nothing changed). */
+function importSummary(result: ExcelImportResult) {
+  const added = result.linesImported;
+  const updated = result.linesUpdated ?? 0;
+  const parts: string[] = [];
+  if (added > 0) parts.push(`${added} line${added > 1 ? 's' : ''} added`);
+  if (updated > 0) parts.push(`${updated} line${updated > 1 ? 's' : ''} updated`);
+  return parts.join(', ');
+}
 
 interface ImportExcelButtonProps {
   employeeCode: string;
@@ -18,7 +30,7 @@ export function ImportExcelButton({ employeeCode, weekStart }: ImportExcelButton
   const allowed = canUseExcel(sessionCode, isAdmin);
   const importMutation = useImportTimesheetExcel(employeeCode, weekStart);
 
-  function handleFileSelected(e: ChangeEvent<HTMLInputElement>) {
+  async function handleFileSelected(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -28,16 +40,19 @@ export function ImportExcelButton({ employeeCode, weekStart }: ImportExcelButton
     return;
   }
 
+    // RE-UPLOAD (Dec 2026): tasks already in the week get the file's hours - confirm first.
+    const ok = await confirm({
+      title: 'Import timesheet',
+      message: `You are importing "${file.name}" for the week ${weekLabel(weekStart)}. All user stories and tasks in the file will be added or updated with the hours in the file.`,
+      confirmLabel: 'OK',
+    });
+    if (!ok) return;
 
     importMutation.mutate(file, {
       onSuccess: (result) => {
+        const summary = importSummary(result);
         if (result.errors.length === 0) {
-          toast(
-            result.linesImported > 0
-              ? `${result.linesImported} line${result.linesImported > 1 ? 's' : ''} imported`
-              : 'No rows found to import — check the file matches the template',
-            result.linesImported > 0 ? 'ok' : 'bad',
-          );
+          toast(summary || 'No rows found to import — check the file matches the template', summary ? 'ok' : 'bad');
           return;
         }
 
@@ -45,12 +60,9 @@ export function ImportExcelButton({ employeeCode, weekStart }: ImportExcelButton
           title: 'Import results',
           body: (
             <div>
-              {result.linesImported > 0 && (
-                <p>
-                  <b>{result.linesImported}</b> line{result.linesImported > 1 ? 's' : ''} imported successfully.
-                </p>
-              )}
-              <p><b>{result.errors.length}</b> row{result.errors.length > 1 ? 's' : ''} skipped:</p>
+              {summary && <p>{summary}.</p>}
+              {/* DAY CHECK (Dec 2026): rows skipped, or imported without some days. */}
+              <p><b>{result.errors.length}</b> row{result.errors.length > 1 ? 's' : ''} not fully imported:</p>
               <ul>
                 {result.errors.map((err, i) => (
                   <li key={i}>{err}</li>
