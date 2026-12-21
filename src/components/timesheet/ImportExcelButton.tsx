@@ -3,7 +3,7 @@ import { useImportTimesheetExcel } from '../../hooks/api/useTimesheetImport';
 import { useUI } from '../ui/UIProvider';
 import { ApiError } from '../../api/httpClient';
 import { useSession } from '../../session/SessionContext';
-import { EXCEL_UNDER_DEVELOPMENT } from './excelAccess';
+import { EXCEL_UNDER_DEVELOPMENT, canUseExcel } from './excelAccess';
 import controls from '../../styles/controls.module.css';
 
 interface ImportExcelButtonProps {
@@ -14,7 +14,8 @@ interface ImportExcelButtonProps {
 export function ImportExcelButton({ employeeCode, weekStart }: ImportExcelButtonProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast, openDrawer, closeDrawer, confirm } = useUI();
-  const { isAdmin } = useSession();
+  const { isAdmin, employeeCode: sessionCode } = useSession();
+  const allowed = canUseExcel(sessionCode, isAdmin);
   const importMutation = useImportTimesheetExcel(employeeCode, weekStart);
 
   function handleFileSelected(e: ChangeEvent<HTMLInputElement>) {
@@ -77,10 +78,10 @@ export function ImportExcelButton({ employeeCode, weekStart }: ImportExcelButton
       />
       <button
         type="button"
-        className={`${controls.btn} ${controls.sm} ${isAdmin ? '' : controls.lnkOff}`}
+        className={`${controls.btn} ${controls.sm} ${allowed ? '' : controls.lnkOff}`}
         disabled={importMutation.isPending}
         onClick={() => {
-          if (!isAdmin) { confirm(EXCEL_UNDER_DEVELOPMENT); return; }
+          if (!allowed) { confirm(EXCEL_UNDER_DEVELOPMENT); return; }
           fileInputRef.current?.click();
         }}
       >

@@ -8,6 +8,7 @@ import { useEmployeeProjectAllocations } from '../../hooks/api/useEmployees';
 import { isWithin, rangeLabel } from '../../lib/dates';
 import { ImportExcelButton } from './ImportExcelButton';
 import { DownloadTemplateButton } from './DownloadTemplateButton';
+import { DownloadWeekButton } from './DownloadWeekButton';
 import controls from '../../styles/controls.module.css';
 import { Icon } from '../ui/Icon';
 import styles from './WeekGrid.module.css';
@@ -118,6 +119,8 @@ export function WeekGrid({
           <b>{fmtH(grandTotal) === '—' ? '0' : fmtH(grandTotal)}</b> / {fmtH(capTotal) === '—' ? '0' : fmtH(capTotal)} h logged
         </span>
         <div style={{ flex: 1 }} />
+        {/* MY TIMESHEET DOWNLOAD (Dec 2026): every week, whatever its status. */}
+        <DownloadWeekButton employeeCode={employeeCode} weekStart={weekStart} />
         {editable && (
           <>
             <ImportExcelButton employeeCode={employeeCode} weekStart={weekStart} />
