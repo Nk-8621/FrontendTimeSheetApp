@@ -105,7 +105,8 @@ export function ReportsPage() {
   const isRes = preview && tab === 'res';
   const q = resSearch.trim().toLowerCase();
   const activeRows = isRes
-    ? rowsForTab.res.filter((r) => !q || `${r.key} ${r.employeeCode ?? ''}`.toLowerCase().includes(q))
+    // SEARCH BY TAG (Dec 2026): the search also matches the "Not Started" / "Client location" tags.
+    ? rowsForTab.res.filter((r) => !q || `${r.key} ${r.employeeCode ?? ''} ${r.notStarted ? 'not started' : ''} ${r.clientLocation ? 'client location' : ''}`.toLowerCase().includes(q))
     : rowsForTab[tab];
   const activeTabMeta = tabs.find(([key]) => key === tab) ?? TABS[0];
 
@@ -224,7 +225,7 @@ export function ReportsPage() {
               {isRes && (
                 <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--rule)' }}>
                   <input className={controls.textInput} type="search" value={resSearch} onChange={(e) => setResSearch(e.target.value)}
-                    placeholder="Search by name or employee code…" style={{ maxWidth: 320 }} />
+                    placeholder="Search by name, code, Not Started or Client location…" style={{ maxWidth: 400 }} />
                 </div>
               )}
               {activeRows.length === 0 ? (
@@ -299,7 +300,7 @@ export function ReportsPage() {
                                 </div>
                                 {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}</div>}
                               </td>
-                              {preview && <td className="num" style={{ textAlign: 'right', color: isRes ? 'var(--slate)' : undefined }}>{!isRes && e.availableHours != null ? e.availableHours.toFixed(1) : '—'}</td>}
+                              {preview && <td className="num" style={{ textAlign: 'right', color: isRes ? 'var(--slate)' : undefined }}>{/* RESOURCE-WISE (Dec 2026): a project line repeats the person's full Total hours. */}{isRes ? (r.availableHours != null ? r.availableHours.toFixed(1) : '—') : (e.availableHours != null ? e.availableHours.toFixed(1) : '—')}</td>}
                               <td className="num" style={{ textAlign: 'right' }}>{e.totalHours.toFixed(1)}</td>
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.billableHours, isRes ? pctBase : (preview && e.availableHours ? e.availableHours : e.totalHours))}</td>
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.partialBillableHours, isRes ? pctBase : (preview && e.availableHours ? e.availableHours : e.totalHours))}</td>
