@@ -117,16 +117,8 @@ export function ResourceUtilisationPage() {
   const atClient = (months: number[]) => rows.reduce((n, r) => n + months.filter((i) =>
     statusAt(r, i) === 'B' && r.months[i]?.source === 'ClientLocation' && (!catActive || catStatus !== 'B' || monthHasCat(r, i))).length, 0);
   const clientNote = (months: number[]) => { const n = atClient(months); return n > 0 ? `${n} at client location` : ''; };
-  // MIXED SPLIT ON THE CARD (Dec 2026): Mixed people by the types of their projects - a person
-  // is counted once under each type they have, so the three can add up to more than Mixed.
-  const mixedNote = (months: number[]) => {
-    const has = (cls: string) => rows.reduce((n, r) => n + months.filter((i) =>
-      statusAt(r, i) === 'MX' && (!catActive || catStatus !== 'MX' || monthHasCat(r, i))
-      && (r.months[i]?.projects ?? []).some((p) => p.classification === cls)).length, 0);
-    return `Billable ${has('Billable')} · PB ${has('PartialBillable')} · NB ${has('NonBillable')}`;
-  };
-  // Bottom line of a card: Billable = client location, Mixed = the split, others empty.
-  const cardNote = (k: UtilStatus, months: number[]) => (k === 'B' ? clientNote(months) : k === 'MX' ? mixedNote(months) : '');
+  // Bottom line of a card: Billable = client location, others empty.
+  const cardNote = (k: UtilStatus, months: number[]) => (k === 'B' ? clientNote(months) : '');
   const m = period(rows);
   const noStatus = isAll ? 0 : rows.length - m.all;
   // MONTH = ALL (Dec 2026): the earlier MTD + YTD view - MTD is the latest month,
@@ -148,6 +140,15 @@ export function ResourceUtilisationPage() {
       .flatMap((i) => r.months[i]?.projects ?? [])
       .filter((p) => p.classification === 'Billable')
       .map((p) => ({ cat: p.billingCategory || 'Not set', label: `${p.projectName} (${p.accountName})` }));
+  // MIXED VIEW (Dec 2026): the Category column lists ALL of a Mixed person's projects -
+  // Billable ones with their category, then PB and NB ones labelled by type.
+  const TYPE_ORDER: Record<string, number> = { Billable: 0, PartialBillable: 1 };
+  const projectLines = (r: UtilRowDto, status: UtilStatus) => [...new Set(
+    sel.filter((i) => r.months[i]?.status === status)
+      .flatMap((i) => r.months[i]?.projects ?? [])
+      .filter((p) => status === 'MX' || p.classification === 'Billable')
+      .sort((a, b) => (TYPE_ORDER[a.classification] ?? 2) - (TYPE_ORDER[b.classification] ?? 2))
+      .map((p) => `${p.classification === 'Billable' ? (p.billingCategory || 'Not set') : p.classification === 'PartialBillable' ? 'PB' : 'NB'} – ${p.projectName} (${p.accountName})`))];
   const catsOf = (r: UtilRowDto, status: UtilStatus) => [...new Set(billableProjects(r, status).map((p) => p.cat))];
   // Summary line (Billable only): people counted once under each category they have.
   // Mixed people stay out of the table (as before) and are summed up here separately.
@@ -435,8 +436,8 @@ export function ResourceUtilisationPage() {
                       </td>
                       {showCategory && (
                         <td>
-                          {[...new Set(billableProjects(r, cs).map((p) => `${p.cat} – ${p.label}`))].map((t) => <div key={t}>{t}</div>)}
-                          {billableProjects(r, cs).length === 0 && <span className={styles.muted}>—</span>}
+                          {projectLines(r, cs).map((t) => <div key={t}>{t}</div>)}
+                          {projectLines(r, cs).length === 0 && <span className={styles.muted}>—</span>}
                         </td>
                       )}
                       {isAll && shown.map((s) => <td key={s} className={styles.num}>{c[s]}</td>)}
