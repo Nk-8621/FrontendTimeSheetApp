@@ -11,6 +11,8 @@ export interface UtilProjectDto {
   accountName: string;
   /** Billable, PartialBillable or NonBillable - as set on the allocation. */
   classification: string;
+  /** BILLABLE CATEGORY (Dec 2026): AMS, T&M or FB on a Billable allocation (null = not set). */
+  billingCategory?: string | null;
 }
 
 export interface UtilMonthDto {

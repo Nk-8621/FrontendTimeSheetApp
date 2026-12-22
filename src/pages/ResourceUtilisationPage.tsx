@@ -4,6 +4,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Icon } from '../components/ui/Icon';
 import { HoverTip } from '../components/masterdata/HoverTip';
 import { resourceUtilisationApi, type UtilRowDto, type UtilStatus } from '../api/resourceUtilisation';
+import { useSession } from '../session/SessionContext';
 import controls from '../styles/controls.module.css';
 import md from './MasterData.module.css';
 import kpi from '../components/timesheet/KpiStrip.module.css';
@@ -21,6 +22,8 @@ const STATUSES: UtilStatus[] = ['B', 'PB', 'NB', 'MX', 'OH', 'NA'];
 const CLASS_LABEL: Record<string, string> = { Billable: 'Billable', PartialBillable: 'Partial billable', NonBillable: 'Non-billable' };
 const LABEL: Record<UtilStatus, string> = { B: 'Billable', PB: 'Partial billable', NB: 'Non-billable', MX: 'Mixed', OH: 'Overhead', NA: 'Not allocated' };
 const PAGE_SIZE = 20;
+/** BILLABLE CATEGORY (Dec 2026): who sees the AMS / T&M / FB view for now (employee codes). */
+const BILLABLE_CATEGORY_VIEW = ['CBT1268'];
 /** YEAR + MONTH (Dec 2026): data starts at go-live, so the year list starts at 2026. */
 const FIRST_YEAR = 2026;
 const ALL = -1; // month = ALL shows the whole year (person-months)
@@ -63,6 +66,11 @@ export function ResourceUtilisationPage() {
   const [client, setClient] = useState('');
   const [dept, setDept] = useState('');
   const [type, setType] = useState<UtilStatus | ''>(''); // '' = all billing types
+  // BILLABLE CATEGORY (Dec 2026): AMS / T&M / FB / Not set - only with Billing type = Billable,
+  // and only for the people in BILLABLE_CATEGORY_VIEW; everyone else sees the screen as before.
+  const [category, setCategory] = useState('');
+  const { employeeCode: viewerCode } = useSession();
+  const categoryView = BILLABLE_CATEGORY_VIEW.includes(viewerCode.trim().toUpperCase());
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
@@ -99,6 +107,23 @@ export function ResourceUtilisationPage() {
   // Statuses shown in the trend, Department view and Resource table (the cards always show all).
   const shown: UtilStatus[] = type ? [type] : STATUSES;
 
+  // BILLABLE CATEGORY (Dec 2026): the category (AMS / T&M / FB) set on each Billable project
+  // allocation. A person's Billable projects in the months in view that had the given status.
+  const CATEGORIES = ['AMS', 'T&M', 'FB', 'Not set'];
+  const showCategory = categoryView && type === 'B';
+  const billableProjects = (r: UtilRowDto, status: UtilStatus) =>
+    sel.filter((i) => r.months[i]?.status === status)
+      .flatMap((i) => r.months[i]?.projects ?? [])
+      .filter((p) => p.classification === 'Billable')
+      .map((p) => ({ cat: p.billingCategory || 'Not set', label: `${p.projectName} (${p.accountName})` }));
+  const catsOf = (r: UtilRowDto, status: UtilStatus) => [...new Set(billableProjects(r, status).map((p) => p.cat))];
+  // Summary line (Billable only): people counted once under each category they have.
+  // Mixed people stay out of the table (as before) and are summed up here separately.
+  const bRows = showCategory ? rows.filter((r) => sel.some((i) => r.months[i]?.status === 'B')) : [];
+  const mxRows = showCategory ? rows.filter((r) => catsOf(r, 'MX').length > 0) : [];
+  const catCount = (a: UtilRowDto[], status: UtilStatus, c: string) => a.filter((r) => catsOf(r, status).includes(c)).length;
+  const noDetails = bRows.filter((r) => catsOf(r, 'B').length === 0).length;
+
   // Resource table: highest billable % first, 20 per page.
   // Resource table: with a billing type picked, only people who had it in the period
   // (most months first); otherwise everyone, most billable first.
@@ -106,6 +131,7 @@ export function ResourceUtilisationPage() {
   const ranked = rows
     .map((r) => ({ r, c: period([r]) }))
     .filter(({ c }) => !type || c[type] > 0)
+    .filter(({ r }) => !showCategory || !category || catsOf(r, 'B').includes(category))
     .sort((a, b) => {
       for (const s of type ? [type] : ORDER) if (b.c[s] !== a.c[s]) return b.c[s] - a.c[s];
       return a.r.fullName.localeCompare(b.r.fullName);
@@ -180,11 +206,19 @@ export function ResourceUtilisationPage() {
             </select>
           </label>
           <label>Billing type
-            <select className={controls.select} value={type} onChange={(e) => { setType(e.target.value as UtilStatus | ''); resetPage(); }}>
+            <select className={controls.select} value={type} onChange={(e) => { setType(e.target.value as UtilStatus | ''); setCategory(''); resetPage(); }}>
               <option value="">All</option>
               {STATUSES.map((s) => <option key={s} value={s}>{LABEL[s]}</option>)}
             </select>
           </label>
+          {showCategory && (
+            <label>Billable category
+              <select className={controls.select} value={category} onChange={(e) => { setCategory(e.target.value); resetPage(); }}>
+                <option value="">All</option>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          )}
           <label className={styles.grow}>Search
             <input className={controls.textInput} type="search" value={search} onChange={(e) => { setSearch(e.target.value); resetPage(); }} placeholder="Name or employee code…" />
           </label>
@@ -318,18 +352,29 @@ export function ResourceUtilisationPage() {
 
         <div className={styles.section}>
           <div className={styles.sectionHead}><h2>Resource billability, {isAll ? `year to date (${ytdLabel} ${year})` : periodLabel}</h2><span className={styles.note}>{type ? `Only people who were ${LABEL[type]} · most months first` : 'Most billable first'} · hover a month for the projects</span></div>
+          {showCategory && (
+            <p className={styles.sub}>
+              <b>Billable, {periodLabel}: {bRows.length} people</b>
+              {CATEGORIES.map((c) => <Fragment key={c}> · {c} {catCount(bRows, 'B', c)}</Fragment>)}
+              {noDetails > 0 && <> · {noDetails} without project details (client location / HR sheet)</>}
+              {mxRows.length > 0 && (
+                <> · Mixed with Billable projects: {mxRows.length} ({CATEGORIES.filter((c) => catCount(mxRows, 'MX', c) > 0).map((c) => `${c} ${catCount(mxRows, 'MX', c)}`).join(' · ')})</>
+              )}
+            </p>
+          )}
           <div className={md.card}>
             <div className={md.tableScroll}>
               <table className={md.plainTable}>
                 <thead>
                   <tr>
                     <th>Resource</th><th>Department</th><th>Client</th><th>{isAll ? 'Monthly status' : 'Status'}</th>
+                    {showCategory && <th>Category</th>}
                     {isAll && shown.map((s) => <th key={s} className={styles.num}>{s} months</th>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {report.isLoading && <tr><td colSpan={4 + (isAll ? shown.length : 0)} className={styles.muted}>Loading…</td></tr>}
-                  {!report.isLoading && pageRows.length === 0 && <tr><td colSpan={4 + (isAll ? shown.length : 0)} className={styles.muted}>No resources match the filters.</td></tr>}
+                  {report.isLoading && <tr><td colSpan={4 + (showCategory ? 1 : 0) + (isAll ? shown.length : 0)} className={styles.muted}>Loading…</td></tr>}
+                  {!report.isLoading && pageRows.length === 0 && <tr><td colSpan={4 + (showCategory ? 1 : 0) + (isAll ? shown.length : 0)} className={styles.muted}>No resources match the filters.</td></tr>}
                   {pageRows.map(({ r, c }) => (
                     <tr key={r.employeeCode}>
                       <td><div className={styles.name}>{r.fullName}</div><div className={styles.muted}>{r.employeeCode}</div></td>
@@ -339,13 +384,19 @@ export function ResourceUtilisationPage() {
                         {(isAll ? Array.from({ length: lastMonth + 1 }, (_, i) => i) : sel).map((i) => [i, r.months[i]] as const).map(([i, x]) => (
                           <Fragment key={i}>
                             <HoverTip tip={x
-                              ? <><div><b>{MONTHS[i]}</b>: {LABEL[x.status]}</div>{x.source === 'Excel' && <div>From the HR billing sheet (before go-live)</div>}{x.projects.map((p) => <div key={p.projectName}>{p.projectName} ({p.accountName}) – {CLASS_LABEL[p.classification] ?? p.classification}</div>)}</>
+                              ? <><div><b>{MONTHS[i]}</b>: {LABEL[x.status]}</div>{x.source === 'Excel' && <div>From the HR billing sheet (before go-live)</div>}{x.projects.map((p) => <div key={p.projectName}>{p.projectName} ({p.accountName}) – {CLASS_LABEL[p.classification] ?? p.classification}{categoryView && p.classification === 'Billable' && p.billingCategory ? ` · ${p.billingCategory}` : ''}</div>)}</>
                               : <><b>{MONTHS[i]}</b>: no status</>}>
                               <span className={`${styles.chip} ${x ? styles[x.status] : styles.blank}`}>{x?.status ?? '–'}</span>
                             </HoverTip>
                           </Fragment>
                         ))}
                       </td>
+                      {showCategory && (
+                        <td>
+                          {[...new Set(billableProjects(r, 'B').map((p) => `${p.cat} – ${p.label}`))].map((t) => <div key={t}>{t}</div>)}
+                          {billableProjects(r, 'B').length === 0 && <span className={styles.muted}>—</span>}
+                        </td>
+                      )}
                       {isAll && shown.map((s) => <td key={s} className={styles.num}>{c[s]}</td>)}
                     </tr>
                   ))}
