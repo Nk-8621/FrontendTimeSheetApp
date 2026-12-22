@@ -112,6 +112,21 @@ export function ResourceUtilisationPage() {
   // "Billable · AMS" / "Mixed · AMS" while a category is picked; otherwise the usual label.
   const lbl = (s: UtilStatus) => (catActive && s === catStatus ? `${LABEL[s]} · ${category}` : LABEL[s]);
   const period = (a: UtilRowDto[]) => countAt(a, sel);
+  // CLIENT LOCATION (Dec 2026): Billable people who sit at the client's office (their month's
+  // source is "ClientLocation"). Shown on the Billable card; follows the filters and category.
+  const atClient = (months: number[]) => rows.reduce((n, r) => n + months.filter((i) =>
+    statusAt(r, i) === 'B' && r.months[i]?.source === 'ClientLocation' && (!catActive || catStatus !== 'B' || monthHasCat(r, i))).length, 0);
+  const clientNote = (months: number[]) => { const n = atClient(months); return n > 0 ? `${n} at client location` : ''; };
+  // MIXED SPLIT ON THE CARD (Dec 2026): Mixed people by the types of their projects - a person
+  // is counted once under each type they have, so the three can add up to more than Mixed.
+  const mixedNote = (months: number[]) => {
+    const has = (cls: string) => rows.reduce((n, r) => n + months.filter((i) =>
+      statusAt(r, i) === 'MX' && (!catActive || catStatus !== 'MX' || monthHasCat(r, i))
+      && (r.months[i]?.projects ?? []).some((p) => p.classification === cls)).length, 0);
+    return `Billable ${has('Billable')} · PB ${has('PartialBillable')} · NB ${has('NonBillable')}`;
+  };
+  // Bottom line of a card: Billable = client location, Mixed = the split, others empty.
+  const cardNote = (k: UtilStatus, months: number[]) => (k === 'B' ? clientNote(months) : k === 'MX' ? mixedNote(months) : '');
   const m = period(rows);
   const noStatus = isAll ? 0 : rows.length - m.all;
   // MONTH = ALL (Dec 2026): the earlier MTD + YTD view - MTD is the latest month,
@@ -178,12 +193,12 @@ export function ResourceUtilisationPage() {
           {isAll ? (
             <>
               <div className={kpi.v}>{mtdAll[k]}<small> · {share(mtdAll, k)}</small></div>
-              <div className={kpi.d}>YTD: {m[k]} person-months · {share(m, k)}</div>
+              <div className={kpi.d}>YTD: {m[k]} person-months · {share(m, k)}{cardNote(k, [lastMonth]) ? ` · ${cardNote(k, [lastMonth])}` : ''}</div>
             </>
           ) : (
             <>
               <div className={kpi.v}>{m[k]}<small> · {share(m, k)}</small></div>
-              <div className={kpi.d}>Headcount</div>
+              <div className={kpi.d}>{cardNote(k, sel) || '\u00a0'}</div>
             </>
           )}
         </div>
