@@ -22,7 +22,7 @@ const STATUSES: UtilStatus[] = ['B', 'PB', 'NB', 'MX', 'OH', 'NA'];
 const CLASS_LABEL: Record<string, string> = { Billable: 'Billable', PartialBillable: 'Partial billable', NonBillable: 'Non-billable' };
 const LABEL: Record<UtilStatus, string> = { B: 'Billable', PB: 'Partial billable', NB: 'Non-billable', MX: 'Mixed', OH: 'Overhead', NA: 'Not allocated' };
 const PAGE_SIZE = 20;
-/** BILLABLE CATEGORY (Dec 2026): who sees the AMS / T&M / FB view for now (employee codes). */
+/** BILLABLE CATEGORY (Dec 2026): who sees the AMS / T&M / FB view - all admins, plus these employee codes. */
 const BILLABLE_CATEGORY_VIEW = ['CBT1268'];
 /** YEAR + MONTH (Dec 2026): data starts at go-live, so the year list starts at 2026. */
 const FIRST_YEAR = 2026;
@@ -66,11 +66,11 @@ export function ResourceUtilisationPage() {
   const [client, setClient] = useState('');
   const [dept, setDept] = useState('');
   const [type, setType] = useState<UtilStatus | ''>(''); // '' = all billing types
-  // BILLABLE CATEGORY (Dec 2026): AMS / T&M / FB / Not set - only with Billing type = Billable,
-  // and only for the people in BILLABLE_CATEGORY_VIEW; everyone else sees the screen as before.
+  // BILLABLE CATEGORY (Dec 2026): AMS / T&M / FB / Not set - only with Billing type = Billable or
+  // Mixed, for all admins and the people in BILLABLE_CATEGORY_VIEW; everyone else sees the screen as before.
   const [category, setCategory] = useState('');
-  const { employeeCode: viewerCode } = useSession();
-  const categoryView = BILLABLE_CATEGORY_VIEW.includes(viewerCode.trim().toUpperCase());
+  const { employeeCode: viewerCode, isAdmin } = useSession();
+  const categoryView = isAdmin || BILLABLE_CATEGORY_VIEW.includes(viewerCode.trim().toUpperCase());
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
