@@ -95,12 +95,28 @@ export function ResourceUtilisationPage() {
   const periodLabel = isAll
     ? (firstMonth === lastMonth ? `${MONTHS[firstMonth]} ${year}` : `${MONTHS[firstMonth]}–${MONTHS[lastMonth]} ${year}`)
     : `${MONTHS[month]} ${year}`;
-  const period = (a: UtilRowDto[]) => count(a.flatMap((r) => sel.map((i) => statusAt(r, i))));
+  // CATEGORY ON THE WHOLE PAGE (Dec 2026): with Billing type = Billable and a Billable category
+  // picked (category view only), the Billable count on the cards, chart and Department view
+  // counts only Billable person-months whose Billable projects include that category. Delivery
+  // and all-headcount totals (the bases of the %) and every other status stay as they are.
+  // MIXED TOO (Dec 2026): the same works with Billing type = Mixed (its Billable projects).
+  const catStatus: UtilStatus | null = categoryView && (type === 'B' || type === 'MX') ? type : null;
+  const catActive = !!catStatus && !!category;
+  const monthHasCat = (r: UtilRowDto, i: number) =>
+    (r.months[i]?.projects ?? []).some((p) => p.classification === 'Billable' && (p.billingCategory || 'Not set') === category);
+  const countAt = (a: UtilRowDto[], months: number[]): Counts => {
+    const c = count(a.flatMap((r) => months.map((i) => statusAt(r, i))));
+    if (catActive && catStatus) c[catStatus] = a.reduce((n, r) => n + months.filter((i) => statusAt(r, i) === catStatus && monthHasCat(r, i)).length, 0);
+    return c;
+  };
+  // "Billable · AMS" / "Mixed · AMS" while a category is picked; otherwise the usual label.
+  const lbl = (s: UtilStatus) => (catActive && s === catStatus ? `${LABEL[s]} · ${category}` : LABEL[s]);
+  const period = (a: UtilRowDto[]) => countAt(a, sel);
   const m = period(rows);
   const noStatus = isAll ? 0 : rows.length - m.all;
   // MONTH = ALL (Dec 2026): the earlier MTD + YTD view - MTD is the latest month,
   // YTD adds up the months from the first month with data (person-months).
-  const mtd = (a: UtilRowDto[]) => count(a.map((r) => statusAt(r, lastMonth)));
+  const mtd = (a: UtilRowDto[]) => countAt(a, [lastMonth]);
   const mtdAll = mtd(rows);
   const ytdFrom = MONTHS[firstMonth];
   const ytdLabel = firstMonth === lastMonth ? MONTHS[lastMonth] : `${ytdFrom}–${MONTHS[lastMonth]}`;
@@ -110,7 +126,8 @@ export function ResourceUtilisationPage() {
   // BILLABLE CATEGORY (Dec 2026): the category (AMS / T&M / FB) set on each Billable project
   // allocation. A person's Billable projects in the months in view that had the given status.
   const CATEGORIES = ['AMS', 'T&M', 'FB', 'Not set'];
-  const showCategory = categoryView && type === 'B';
+  const showCategory = !!catStatus;
+  const cs: UtilStatus = catStatus ?? 'B';
   const billableProjects = (r: UtilRowDto, status: UtilStatus) =>
     sel.filter((i) => r.months[i]?.status === status)
       .flatMap((i) => r.months[i]?.projects ?? [])
@@ -123,6 +140,9 @@ export function ResourceUtilisationPage() {
   const mxRows = showCategory ? rows.filter((r) => catsOf(r, 'MX').length > 0) : [];
   const catCount = (a: UtilRowDto[], status: UtilStatus, c: string) => a.filter((r) => catsOf(r, status).includes(c)).length;
   const noDetails = bRows.filter((r) => catsOf(r, 'B').length === 0).length;
+  // Mixed view: every Mixed person in the period; those with no Billable project are counted apart.
+  const mxAll = catStatus === 'MX' ? rows.filter((r) => sel.some((i) => r.months[i]?.status === 'MX')) : [];
+  const mxNoBillable = mxAll.length - mxRows.length;
 
   // Resource table: highest billable % first, 20 per page.
   // Resource table: with a billing type picked, only people who had it in the period
@@ -131,7 +151,7 @@ export function ResourceUtilisationPage() {
   const ranked = rows
     .map((r) => ({ r, c: period([r]) }))
     .filter(({ c }) => !type || c[type] > 0)
-    .filter(({ r }) => !showCategory || !category || catsOf(r, 'B').includes(category))
+    .filter(({ r }) => !showCategory || !category || catsOf(r, cs).includes(category))
     .sort((a, b) => {
       for (const s of type ? [type] : ORDER) if (b.c[s] !== a.c[s]) return b.c[s] - a.c[s];
       return a.r.fullName.localeCompare(b.r.fullName);
@@ -154,7 +174,7 @@ export function ResourceUtilisationPage() {
     return (
       <HoverTip block tip={`${CARD_TIP[k]} ${outside ? 'Share of all headcount.' : 'Share of delivery headcount (overhead and not allocated left out).'}`}>
         <div className={`${kpi.kpi} ${cls}`}>
-          <div className={kpi.k}><span className={kpi.tile}><Icon name={icon} /></span>{LABEL[k]}</div>
+          <div className={kpi.k}><span className={kpi.tile}><Icon name={icon} /></span>{lbl(k)}</div>
           {isAll ? (
             <>
               <div className={kpi.v}>{mtdAll[k]}<small> · {share(mtdAll, k)}</small></div>
@@ -245,11 +265,11 @@ export function ResourceUtilisationPage() {
             {isAll ? (
               <div className={styles.trend}>
                 {MONTHS.map((n, i) => {
-                  const full = count(rows.map((r) => statusAt(r, i)));
+                  const full = countAt(rows, [i]);
                   // Only the picked billing type is drawn; the bar keeps the same scale.
                   const c = type ? { ...full, ...Object.fromEntries(STATUSES.filter((s) => s !== type).map((s) => [s, 0])) } as Counts : full;
                   const max = Math.max(rows.length, 1);
-                  const tip = <>{shown.map((s) => <div key={s}>{LABEL[s]}: <b>{c[s]}</b></div>)}</>;
+                  const tip = <>{shown.map((s) => <div key={s}>{lbl(s)}: <b>{c[s]}</b></div>)}</>;
                   return (
                     <div key={n} className={`${styles.trendCol} ${i > lastMonth ? styles.future : ''}`}>
                       <HoverTip tip={tip}>
@@ -266,7 +286,7 @@ export function ResourceUtilisationPage() {
                 })}
               </div>
             ) : (() => {
-              const c = count(rows.map((r) => statusAt(r, month)));
+              const c = countAt(rows, [month]);
               const top = Math.max(1, ...shown.map((s) => c[s]));
               // MIXED SPLIT (Dec 2026): Mixed people's project allocations that month, by type (%).
               const mixAlloc = rows.filter((r) => statusAt(r, month) === 'MX').flatMap((r) => r.months[month]?.projects ?? []);
@@ -276,7 +296,7 @@ export function ResourceUtilisationPage() {
                 <div className={styles.cols}>
                   {shown.map((s) => (
                     <div key={s} className={styles.colItem}>
-                      <HoverTip tip={<>{LABEL[s]}: <b>{c[s]}</b> · {share(c, s)}{s === 'MX' && mixSplit && <>
+                      <HoverTip tip={<>{lbl(s)}: <b>{c[s]}</b> · {share(c, s)}{s === 'MX' && mixSplit && <>
                         <div style={{ marginTop: 4 }}>Their project allocations:</div>
                         {mixSplit.map(([k, v]) => <div key={k}>{k}: <b>{v}</b></div>)}
                       </>}</>}>
@@ -285,14 +305,14 @@ export function ResourceUtilisationPage() {
                           <i className={TREND_CLS[s]} style={{ height: `${(c[s] / top) * 100}%` }} />
                         </div>
                       </HoverTip>
-                      <span className={styles.colLabel}>{LABEL[s]}</span>
+                      <span className={styles.colLabel}>{lbl(s)}</span>
                     </div>
                   ))}
                 </div>
               );
             })()}
             {/* One month: each column is already labelled, so no legend. */}
-            {isAll && <div className={styles.legend}>{shown.map((s) => <span key={s}><i className={TREND_CLS[s]} />{LABEL[s]}</span>)}</div>}
+            {isAll && <div className={styles.legend}>{shown.map((s) => <span key={s}><i className={TREND_CLS[s]} />{lbl(s)}</span>)}</div>}
           </div>
         </div>
 
@@ -316,9 +336,9 @@ export function ResourceUtilisationPage() {
                     <th rowSpan={2} className={styles.groupStart}>Mix</th>
                   </tr>
                   <tr>
-                    {shown.map((s, i) => <th key={`m${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{type ? LABEL[s] : s}</th>)}
+                    {shown.map((s, i) => <th key={`m${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{type ? lbl(s) : s}</th>)}
                     {type && <th className={styles.num}>Share</th>}
-                    {isAll && shown.map((s, i) => <th key={`y${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{type ? LABEL[s] : s}</th>)}
+                    {isAll && shown.map((s, i) => <th key={`y${s}`} className={`${styles.num} ${i === 0 ? styles.groupStart : ''}`}>{type ? lbl(s) : s}</th>)}
                     {isAll && type && <th className={styles.num}>Share</th>}
                   </tr>
                 </thead>
@@ -351,8 +371,15 @@ export function ResourceUtilisationPage() {
         </div>
 
         <div className={styles.section}>
-          <div className={styles.sectionHead}><h2>Resource billability, {isAll ? `year to date (${ytdLabel} ${year})` : periodLabel}</h2><span className={styles.note}>{type ? `Only people who were ${LABEL[type]} · most months first` : 'Most billable first'} · hover a month for the projects</span></div>
-          {showCategory && (
+          <div className={styles.sectionHead}><h2>Resource billability, {isAll ? `year to date (${ytdLabel} ${year})` : periodLabel}</h2><span className={styles.note}>{type ? `Only people who were ${lbl(type)} · most months first` : 'Most billable first'} · hover a month for the projects</span></div>
+          {catStatus === 'MX' && (
+            <p className={styles.sub}>
+              <b>Mixed, {periodLabel}: {mxAll.length} people</b>
+              {CATEGORIES.map((c) => <Fragment key={c}> · {c} {catCount(mxRows, 'MX', c)}</Fragment>)}
+              {mxNoBillable > 0 && <> · {mxNoBillable} with no Billable project</>}
+            </p>
+          )}
+          {catStatus === 'B' && (
             <p className={styles.sub}>
               <b>Billable, {periodLabel}: {bRows.length} people</b>
               {CATEGORIES.map((c) => <Fragment key={c}> · {c} {catCount(bRows, 'B', c)}</Fragment>)}
@@ -393,8 +420,8 @@ export function ResourceUtilisationPage() {
                       </td>
                       {showCategory && (
                         <td>
-                          {[...new Set(billableProjects(r, 'B').map((p) => `${p.cat} – ${p.label}`))].map((t) => <div key={t}>{t}</div>)}
-                          {billableProjects(r, 'B').length === 0 && <span className={styles.muted}>—</span>}
+                          {[...new Set(billableProjects(r, cs).map((p) => `${p.cat} – ${p.label}`))].map((t) => <div key={t}>{t}</div>)}
+                          {billableProjects(r, cs).length === 0 && <span className={styles.muted}>—</span>}
                         </td>
                       )}
                       {isAll && shown.map((s) => <td key={s} className={styles.num}>{c[s]}</td>)}

@@ -24,9 +24,9 @@ const TABS: [Tab, string, string][] = [
   ['acc', 'Customer / Internal', 'Second level'],
   ['proj', 'Project-wise', 'Third level'],
 ];
-/** REPORTS PREVIEW (Dec 2026): who sees the new Reports view for now (employee codes) -
- * "Logged hours" in place of "Total h", a Leaves column, and the Resource-wise tab.
- * Everyone else sees Reports as before. */
+/** REPORTS PREVIEW (Dec 2026): who sees the new Reports view for now - all admins, plus
+ * these employee codes: "Logged hours" in place of "Total h", Total hours and Leaves
+ * columns, % of Total hours, and the Resource-wise tab. Everyone else sees Reports as before. */
 const REPORTS_PREVIEW = ['CBT1268'];
 const RES_TAB: [Tab, string, string] = ['res', 'Resource-wise', 'Each person'];
 /** Leave days: '—' for none, otherwise 1 / 1.5 / 2 … */
@@ -79,8 +79,8 @@ export function ReportsPage() {
   const [departmentId, setDepartmentId] = useState<number | ''>('');
   const [approvalStatus, setApprovalStatus] = useState<ReportApprovalStatus>('all');
   const [tab, setTab] = useState<Tab>('dept');
-  const { employeeCode: viewerCode } = useSession();
-  const preview = REPORTS_PREVIEW.includes(viewerCode.trim().toUpperCase());
+  const { employeeCode: viewerCode, isAdmin } = useSession();
+  const preview = isAdmin || REPORTS_PREVIEW.includes(viewerCode.trim().toUpperCase());
   const tabs = preview ? [...TABS, RES_TAB] : TABS;
   // RESOURCE-WISE TAB (Dec 2026): search by name or employee code.
   const [resSearch, setResSearch] = useState('');
@@ -232,7 +232,7 @@ export function ReportsPage() {
                   <thead>
                     <tr>
                       <th>{activeTabMeta[1].replace(/-wise.*/, '')}</th>
-                      {isRes && <th style={{ textAlign: 'right' }} title="Available hours between the dates: working days × 8 h, less holidays, W-OFFs and leave">Total hours</th>}
+                      {preview && <th style={{ textAlign: 'right' }} title="Available hours between the dates: working days × 8 h, less holidays, W-OFFs and leave">Total hours</th>}
                       <th style={{ textAlign: 'right' }}>{preview ? 'Logged hours' : 'Total h'}</th>
                       <th style={{ textAlign: 'right' }}>Billable</th>
                       <th style={{ textAlign: 'right' }}>Partial</th>
@@ -246,6 +246,11 @@ export function ReportsPage() {
                       const rowId = r.key + r.subLabel;
                       const isOpen = openRows.includes(rowId);
                       const canOpen = (r.resources?.length ?? 0) > 0;
+                      // TOTAL HOURS % (Dec 2026, preview only): Billable / Partial / Non-bill % is out of the
+                      // row's Total hours (available) on every tab - a group's is the sum of its people's, each
+                      // with their full available hours. No available hours (nobody in it fills a timesheet,
+                      // or 0 h available): out of the logged hours, as before. Everyone else: as before.
+                      const pctBase = preview && r.availableHours ? r.availableHours : r.totalHours;
                       return (
                         <Fragment key={rowId}>
                           <tr
@@ -265,11 +270,11 @@ export function ReportsPage() {
                                 </div>
                               </div>
                             </td>
-                            {isRes && <td className="num" style={{ textAlign: 'right' }}>{r.availableHours != null ? r.availableHours.toFixed(1) : '—'}</td>}
+                            {preview && <td className="num" style={{ textAlign: 'right' }}>{r.availableHours != null ? r.availableHours.toFixed(1) : '—'}</td>}
                             <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>{r.totalHours.toFixed(1)}</td>
-                            <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.billableHours, r.totalHours)}</td>
-                            <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.partialBillableHours, r.totalHours)}</td>
-                            <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.nonBillableHours, r.totalHours)}</td>
+                            <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.billableHours, pctBase)}</td>
+                            <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.partialBillableHours, pctBase)}</td>
+                            <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.nonBillableHours, pctBase)}</td>
                             {preview && <td className="num" style={{ textAlign: 'right' }}>{leaveText(r.leaveDays)}</td>}
                             <td className="num" style={{ textAlign: 'right', fontWeight: 600, color: 'var(--link)' }}>
                               {isRes ? (r.resources?.length ?? 0) : r.resourceCount}
@@ -289,11 +294,11 @@ export function ReportsPage() {
                                 </div>
                                 {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}</div>}
                               </td>
-                              {isRes && <td className="num" style={{ textAlign: 'right', color: 'var(--slate)' }}>—</td>}
+                              {preview && <td className="num" style={{ textAlign: 'right', color: isRes ? 'var(--slate)' : undefined }}>{!isRes && e.availableHours != null ? e.availableHours.toFixed(1) : '—'}</td>}
                               <td className="num" style={{ textAlign: 'right' }}>{e.totalHours.toFixed(1)}</td>
-                              <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.billableHours, e.totalHours)}</td>
-                              <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.partialBillableHours, e.totalHours)}</td>
-                              <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.nonBillableHours, e.totalHours)}</td>
+                              <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.billableHours, isRes ? pctBase : (preview && e.availableHours ? e.availableHours : e.totalHours))}</td>
+                              <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.partialBillableHours, isRes ? pctBase : (preview && e.availableHours ? e.availableHours : e.totalHours))}</td>
+                              <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.nonBillableHours, isRes ? pctBase : (preview && e.availableHours ? e.availableHours : e.totalHours))}</td>
                               {preview && <td className="num" style={{ textAlign: 'right' }}>{isRes ? '' : leaveText(e.leaveDays)}</td>}
                               <td />
                             </tr>
