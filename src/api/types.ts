@@ -629,6 +629,12 @@ export interface ReportRollupRowDto {
   notStarted?: boolean;
   /** REPORT NOT STARTED (Dec 2026): group row - how many of its people are Not Started. */
   notStartedCount?: number;
+  /** On employee rows: the person's code (the backend already sends it). */
+  employeeCode?: string | null;
+  /** RESOURCE-WISE TAB (Dec 2026): a person's available hours between the dates (null = doesn't fill a timesheet). */
+  availableHours?: number | null;
+  /** REPORT LEAVES ON SCREEN (Dec 2026): leave days - the person's own, or the sum of a group's people. */
+  leaveDays?: number | null;
 }
 
 export type ReportApprovalStatus = 'all' | 'sub' | 'ok';
@@ -643,6 +649,8 @@ export interface ReportsSummaryDto {
   totalResources?: number;
   /** HOURS LOGGED CARD (Dec 2026): available hours of the people who fill a timesheet, between the report's dates. */
   totalAvailableHours?: number;
+  /** RESOURCE-WISE TAB (Dec 2026): one row per person, A-Z, with their projects in `resources`. */
+  resourceProjectWise?: ReportRollupRowDto[] | null;
   projectsInScope: number;
   taskLineCount: number;
   departmentWise: ReportRollupRowDto[];

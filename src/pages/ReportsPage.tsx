@@ -12,17 +12,25 @@ import type { ReportApprovalStatus, ReportRollupRowDto } from '../api/types';
 import controls from '../styles/controls.module.css';
 import { Icon } from '../components/ui/Icon';
 import { StatusPill } from '../components/ui/StatusPill';
+import { useSession } from '../session/SessionContext';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './Reports.module.css';
 
 // RESOURCE EXPANSION (Nov 2026): Resource-wise and Module & Task tabs removed -
 // each row below can now be expanded to show the employees behind it.
-type Tab = 'dept' | 'acc' | 'proj';
+type Tab = 'dept' | 'acc' | 'proj' | 'res';
 const TABS: [Tab, string, string][] = [
   ['dept', 'Department-wise', 'Top of the hierarchy'],
   ['acc', 'Customer / Internal', 'Second level'],
   ['proj', 'Project-wise', 'Third level'],
 ];
+/** REPORTS PREVIEW (Dec 2026): who sees the new Reports view for now (employee codes) -
+ * "Logged hours" in place of "Total h", a Leaves column, and the Resource-wise tab.
+ * Everyone else sees Reports as before. */
+const REPORTS_PREVIEW = ['CBT1268'];
+const RES_TAB: [Tab, string, string] = ['res', 'Resource-wise', 'Each person'];
+/** Leave days: '—' for none, otherwise 1 / 1.5 / 2 … */
+const leaveText = (days?: number | null) => (days ? String(Math.round(days * 10) / 10) : '—');
 
 /** Labels of the Approval status drop-down - used in the download prompt and file name. */
 const STATUS_LABELS: Record<ReportApprovalStatus, string> = {
@@ -71,6 +79,11 @@ export function ReportsPage() {
   const [departmentId, setDepartmentId] = useState<number | ''>('');
   const [approvalStatus, setApprovalStatus] = useState<ReportApprovalStatus>('all');
   const [tab, setTab] = useState<Tab>('dept');
+  const { employeeCode: viewerCode } = useSession();
+  const preview = REPORTS_PREVIEW.includes(viewerCode.trim().toUpperCase());
+  const tabs = preview ? [...TABS, RES_TAB] : TABS;
+  // RESOURCE-WISE TAB (Dec 2026): search by name or employee code.
+  const [resSearch, setResSearch] = useState('');
   // Which rows are expanded (by key + sub label). Cleared when the tab changes.
   const [openRows, setOpenRows] = useState<string[]>([]);
 
@@ -85,9 +98,14 @@ export function ReportsPage() {
     dept: data?.departmentWise ?? [],
     acc: data?.accountWise ?? [],
     proj: data?.projectWise ?? [],
+    res: data?.resourceProjectWise ?? [],
   };
-  const activeRows = rowsForTab[tab];
-  const activeTabMeta = TABS.find(([key]) => key === tab)!;
+  const isRes = preview && tab === 'res';
+  const q = resSearch.trim().toLowerCase();
+  const activeRows = isRes
+    ? rowsForTab.res.filter((r) => !q || `${r.key} ${r.employeeCode ?? ''}`.toLowerCase().includes(q))
+    : rowsForTab[tab];
+  const activeTabMeta = tabs.find(([key]) => key === tab) ?? TABS[0];
 
   // REPORTS DOWNLOAD (Nov 2026): one Excel file with all three views
   // (plus a Summary sheet), built by the backend with the current filters.
@@ -192,7 +210,7 @@ export function ReportsPage() {
             </div>
 
             <div className={styles.tabs}>
-              {TABS.map(([key, label]) => (
+              {tabs.map(([key, label]) => (
                 <button key={key} className={tab === key ? 'on' : ''} onClick={() => { setTab(key); setOpenRows([]); }}>{label}</button>
               ))}
             </div>
@@ -201,18 +219,26 @@ export function ReportsPage() {
               <div className={styles.cardHd}>
                 <h3 style={{ display: 'inline' }}>{activeTabMeta[1]} actual hours</h3>
               </div>
+              {isRes && (
+                <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--rule)' }}>
+                  <input className={controls.textInput} type="search" value={resSearch} onChange={(e) => setResSearch(e.target.value)}
+                    placeholder="Search by name or employee code…" style={{ maxWidth: 320 }} />
+                </div>
+              )}
               {activeRows.length === 0 ? (
-                <div style={{ padding: 40, textAlign: 'center', color: 'var(--slate)' }}>No hours match the current filters.</div>
+                <div style={{ padding: 40, textAlign: 'center', color: 'var(--slate)' }}>{isRes && q ? 'No resources match the search.' : 'No hours match the current filters.'}</div>
               ) : (
                 <table className={styles.plainTable}>
                   <thead>
                     <tr>
                       <th>{activeTabMeta[1].replace(/-wise.*/, '')}</th>
-                      <th style={{ textAlign: 'right' }}>Total h</th>
+                      <th style={{ textAlign: 'right' }}>{preview ? 'Logged hours' : 'Total h'}</th>
+                      {isRes && <th style={{ textAlign: 'right' }} title="Available hours between the dates: working days × 8 h, less holidays, W-OFFs and leave">Total hours</th>}
                       <th style={{ textAlign: 'right' }}>Billable</th>
                       <th style={{ textAlign: 'right' }}>Partial</th>
                       <th style={{ textAlign: 'right' }}>Non-bill</th>
-                      <th style={{ textAlign: 'right' }}>Resources</th>
+                      {preview && <th style={{ textAlign: 'right' }}>Leaves</th>}
+                      <th style={{ textAlign: 'right' }}>{isRes ? 'Projects' : 'Resources'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -225,23 +251,28 @@ export function ReportsPage() {
                           <tr
                             onClick={() => canOpen && toggleRow(rowId)}
                             style={{ cursor: canOpen ? 'pointer' : undefined }}
-                            title={canOpen ? (isOpen ? 'Hide employees' : 'Show employees') : undefined}
+                            title={canOpen ? (isOpen ? (isRes ? 'Hide projects' : 'Hide employees') : (isRes ? 'Show projects' : 'Show employees')) : undefined}
                           >
                             <td>
                               <div style={{ display: 'flex', gap: 6 }}>
                                 <span style={{ width: 12, fontSize: 'var(--fs-2xs)', color: 'var(--slate)', paddingTop: 2 }}>{canOpen ? (isOpen ? '▼' : '▶') : ''}</span>
                                 <div>
-                                  <div style={{ fontWeight: 600 }}>{r.key}</div>
+                                  <div style={{ fontWeight: 600 }}>
+                                    {r.key}
+                                    {isRes && r.notStarted && <span style={{ marginLeft: 8 }}><StatusPill status="NotStarted" /></span>}
+                                  </div>
                                   {r.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{r.subLabel}</div>}
                                 </div>
                               </div>
                             </td>
                             <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>{r.totalHours.toFixed(1)}</td>
+                            {isRes && <td className="num" style={{ textAlign: 'right' }}>{r.availableHours != null ? r.availableHours.toFixed(1) : '—'}</td>}
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.billableHours, r.totalHours)}</td>
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.partialBillableHours, r.totalHours)}</td>
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.nonBillableHours, r.totalHours)}</td>
+                            {preview && <td className="num" style={{ textAlign: 'right' }}>{leaveText(r.leaveDays)}</td>}
                             <td className="num" style={{ textAlign: 'right', fontWeight: 600, color: 'var(--link)' }}>
-                              {r.resourceCount}
+                              {isRes ? (r.resources?.length ?? 0) : r.resourceCount}
                               {/* REPORT NOT STARTED (Dec 2026) */}
                               {(r.notStartedCount ?? 0) > 0 && (
                                 <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 500, color: 'var(--clay)' }}>{r.notStartedCount} not started</div>
@@ -259,9 +290,11 @@ export function ReportsPage() {
                                 {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}</div>}
                               </td>
                               <td className="num" style={{ textAlign: 'right' }}>{e.totalHours.toFixed(1)}</td>
+                              {isRes && <td className="num" style={{ textAlign: 'right', color: 'var(--slate)' }}>—</td>}
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.billableHours, e.totalHours)}</td>
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.partialBillableHours, e.totalHours)}</td>
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.nonBillableHours, e.totalHours)}</td>
+                              {preview && <td className="num" style={{ textAlign: 'right' }}>{isRes ? '' : leaveText(e.leaveDays)}</td>}
                               <td />
                             </tr>
                           ))}
