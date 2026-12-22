@@ -232,8 +232,8 @@ export function ReportsPage() {
                   <thead>
                     <tr>
                       <th>{activeTabMeta[1].replace(/-wise.*/, '')}</th>
-                      <th style={{ textAlign: 'right' }}>{preview ? 'Logged hours' : 'Total h'}</th>
                       {isRes && <th style={{ textAlign: 'right' }} title="Available hours between the dates: working days × 8 h, less holidays, W-OFFs and leave">Total hours</th>}
+                      <th style={{ textAlign: 'right' }}>{preview ? 'Logged hours' : 'Total h'}</th>
                       <th style={{ textAlign: 'right' }}>Billable</th>
                       <th style={{ textAlign: 'right' }}>Partial</th>
                       <th style={{ textAlign: 'right' }}>Non-bill</th>
@@ -265,8 +265,8 @@ export function ReportsPage() {
                                 </div>
                               </div>
                             </td>
-                            <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>{r.totalHours.toFixed(1)}</td>
                             {isRes && <td className="num" style={{ textAlign: 'right' }}>{r.availableHours != null ? r.availableHours.toFixed(1) : '—'}</td>}
+                            <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>{r.totalHours.toFixed(1)}</td>
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.billableHours, r.totalHours)}</td>
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.partialBillableHours, r.totalHours)}</td>
                             <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(r.nonBillableHours, r.totalHours)}</td>
@@ -289,8 +289,8 @@ export function ReportsPage() {
                                 </div>
                                 {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}</div>}
                               </td>
-                              <td className="num" style={{ textAlign: 'right' }}>{e.totalHours.toFixed(1)}</td>
                               {isRes && <td className="num" style={{ textAlign: 'right', color: 'var(--slate)' }}>—</td>}
+                              <td className="num" style={{ textAlign: 'right' }}>{e.totalHours.toFixed(1)}</td>
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.billableHours, e.totalHours)}</td>
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.partialBillableHours, e.totalHours)}</td>
                               <td className="num" style={{ textAlign: 'right' }}>{hoursWithPct(e.nonBillableHours, e.totalHours)}</td>
