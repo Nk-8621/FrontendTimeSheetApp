@@ -12,6 +12,8 @@ import type { ReportApprovalStatus, ReportRollupRowDto } from '../api/types';
 import controls from '../styles/controls.module.css';
 import { Icon } from '../components/ui/Icon';
 import { StatusPill } from '../components/ui/StatusPill';
+/** REPORT CLIENT LOCATION (Dec 2026): the tag shown next to people at a client location. */
+const CLIENT_LOCATION_PILL = { ClientLocation: { css: 'p-ok', label: 'Client location' } };
 import { useSession } from '../session/SessionContext';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './Reports.module.css';
@@ -265,6 +267,7 @@ export function ReportsPage() {
                                   <div style={{ fontWeight: 600 }}>
                                     {r.key}
                                     {isRes && r.notStarted && <span style={{ marginLeft: 8 }}><StatusPill status="NotStarted" /></span>}
+                                    {isRes && r.clientLocation && <span style={{ marginLeft: 8 }}><StatusPill status="ClientLocation" labels={CLIENT_LOCATION_PILL} /></span>}
                                   </div>
                                   {r.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{r.subLabel}</div>}
                                 </div>
@@ -291,6 +294,8 @@ export function ReportsPage() {
                                   {e.key}
                                   {/* REPORT NOT STARTED (Dec 2026): nothing logged - shown with 0 h. */}
                                   {e.notStarted && <span style={{ marginLeft: 8 }}><StatusPill status="NotStarted" /></span>}
+                                  {/* REPORT CLIENT LOCATION (Dec 2026) */}
+                                  {e.clientLocation && <span style={{ marginLeft: 8 }}><StatusPill status="ClientLocation" labels={CLIENT_LOCATION_PILL} /></span>}
                                 </div>
                                 {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}</div>}
                               </td>

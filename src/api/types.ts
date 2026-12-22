@@ -635,6 +635,8 @@ export interface ReportRollupRowDto {
   availableHours?: number | null;
   /** REPORT LEAVES ON SCREEN (Dec 2026): leave days - the person's own, or the sum of a group's people. */
   leaveDays?: number | null;
+  /** REPORT CLIENT LOCATION (Dec 2026): employee row - at a client location (hours shown as Billable). */
+  clientLocation?: boolean;
 }
 
 export type ReportApprovalStatus = 'all' | 'sub' | 'ok';
