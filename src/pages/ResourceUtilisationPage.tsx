@@ -205,7 +205,7 @@ export function ResourceUtilisationPage() {
               billing type for that month. Trend-only colours (TREND_CLS) - other views unchanged. */}
           <div className={styles.sectionHead}>
             <h2>{isAll ? 'Monthly trend (headcount)' : `${MONTHS[month]} ${year} (headcount)`}</h2>
-            <span className={styles.note}>Hover a bar for the numbers</span>
+            <span className={styles.note}>Hover a bar for the Details</span>
           </div>
           <div className={`${md.card} ${styles.chartCard}`}>
             {isAll ? (
