@@ -211,7 +211,7 @@ export function EntryDrawer({ employeeCode, dayTypes, weekEntries, existing, dup
       moduleId: mod as number,
       taskId: task as number,
       classification,
-      billingCategory: classification === 'PartialBillable' ? null : billingCategory,
+      billingCategory, // HOURLY (Dec 2026): Partial billable can carry Hourly (optional)
       note: note.trim() || null,
       hoursByDay: hours as WeekHours,
     });
@@ -385,19 +385,17 @@ export function EntryDrawer({ employeeCode, dayTypes, weekEntries, existing, dup
                 <button className={classification === 'NonBillable' ? styles.on : ''} onClick={() => updateClassification('NonBillable')}>Non-billable</button>
                 <button className={classification === 'PartialBillable' ? styles.on : ''} onClick={() => updateClassification('PartialBillable')}>Partial billable</button>
               </div>
-              {classification !== 'PartialBillable' && (
-                <div className={styles.segCat}>
-                  {(classification === 'Billable' ? ['AMS', 'T&M', 'FB'] : ['OH']).map((opt) => (
-                    <button
-                      key={opt}
-                      className={billingCategory === opt ? styles.on : ''}
-                      onClick={() => setBillingCategory((cur) => (cur === opt ? null : opt))}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className={styles.segCat}>
+                {(classification === 'Billable' ? ['AMS', 'T&M', 'FB', 'Hourly'] : classification === 'PartialBillable' ? ['Hourly'] : ['OH', 'Shadow']).map((opt) => (
+                  <button
+                    key={opt}
+                    className={billingCategory === opt ? styles.on : ''}
+                    onClick={() => setBillingCategory((cur) => (cur === opt ? null : opt))}
+                  >
+                    {opt === 'Shadow' ? 'Shadow Resource' : opt}
+                  </button>
+                ))}
+              </div>
               <div className={controls.hint}>
                 This project is pending admin review, so pick its billing classification here for now — once an
                 admin formally allocates it to you, this will be set automatically instead.
@@ -405,7 +403,7 @@ export function EntryDrawer({ employeeCode, dayTypes, weekEntries, existing, dup
             </>
           ) : (
             <div className={controls.hint}>
-              {CLASSIFICATION_LABEL[classification]}{billingCategory ? ` — ${billingCategory}` : ''}, as assigned by
+              {CLASSIFICATION_LABEL[classification]}{billingCategory ? ` — ${billingCategory === 'Shadow' ? 'Shadow Resource' : billingCategory}` : ''}, as assigned by
               your admin for this project.
             </div>
           )}

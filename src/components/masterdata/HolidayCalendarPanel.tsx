@@ -1,5 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AccountDto, HolidayDto } from '../../api/types';
+import { ApiError } from '../../api/httpClient';
+import { holidayImportApi } from '../../api/holidayImport';
+import { Banner } from '../timesheet/Banner';
+import { useUI } from '../ui/UIProvider';
+import { useSession } from '../../session/SessionContext';
 import controls from '../../styles/controls.module.css';
 import styles from './HolidayCalendarPanel.module.css';
 import { EditButton } from '../ui/EditButton';
@@ -11,6 +17,8 @@ import { EditButton } from '../ui/EditButton';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const COMPANY = 'company'; // filter value for Carbynetech (holidays with no client)
+/** HOLIDAY UPLOAD (Dec 2026): who sees Download Template / Upload Holidays for now (employee codes). */
+const HOLIDAY_UPLOAD_USERS = ['CBT1268'];
 
 type When = 'all' | 'upcoming' | 'past';
 
@@ -40,6 +48,49 @@ export function HolidayCalendarPanel({ holidays, accounts, onAdd, onEdit }: Holi
   const [year, setYear] = useState(new Date().getFullYear());
   const [filter, setFilter] = useState<string>(COMPANY);
   const [when, setWhen] = useState<When>('all');
+
+  // HOLIDAY UPLOAD (Dec 2026): Excel template + bulk upload - nothing is saved if any row has a problem.
+  const { toast } = useUI();
+  const { employeeCode } = useSession();
+  const canUpload = HOLIDAY_UPLOAD_USERS.includes(employeeCode.trim().toUpperCase());
+  const queryClient = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const importFile = useMutation({
+    mutationFn: (file: File) => holidayImportApi.importFile(file),
+    onSuccess: (result) => { if (result.imported > 0) queryClient.invalidateQueries({ queryKey: ['holidays'] }); },
+  });
+  const showError = (err: unknown, fallback: string) => toast(err instanceof ApiError ? err.message : fallback, 'bad');
+
+  async function handleDownloadTemplate() {
+    try {
+      const blob = await holidayImportApi.downloadTemplate();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Holiday_Calendar_Template.xlsx';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showError(err, 'Could not download the template');
+    }
+  }
+
+  function handleFilePicked(file: File | undefined) {
+    if (!file) return;
+    setUploadErrors([]);
+    importFile.mutateAsync(file)
+      .then((result) => {
+        if (result.errors.length > 0) {
+          setUploadErrors(result.errors);
+          toast('Nothing was saved - please fix the rows listed', 'bad');
+        } else {
+          toast(`${result.imported} holiday${result.imported === 1 ? '' : 's'} added`, 'ok');
+        }
+      })
+      .catch((err) => showError(err, 'Could not upload the file'))
+      .finally(() => { if (fileInput.current) fileInput.current.value = ''; });
+  }
 
   const clientName = (id: number) => accounts.find((a) => a.id === id)?.name ?? 'Client';
   // Carbynetech's own holidays: no client, or an Internal account (e.g. the
@@ -99,8 +150,31 @@ export function HolidayCalendarPanel({ holidays, accounts, onAdd, onEdit }: Holi
             </button>
           ))}
         </div>
-        <button className={`${controls.btn} ${controls.pri} ${controls.sm} ${styles.add}`} onClick={onAdd}>New Record</button>
+        <div className={styles.add} style={{ display: 'flex', gap: 8 }}>
+          {canUpload && (
+            <>
+              <button className={`${controls.btn} ${controls.sm}`} onClick={handleDownloadTemplate}>Download Template</button>
+              <button className={`${controls.btn} ${controls.sm}`} onClick={() => fileInput.current?.click()} disabled={importFile.isPending}>
+                {importFile.isPending ? 'Uploading…' : 'Upload Holidays (Excel)'}
+              </button>
+              <input ref={fileInput} type="file" accept=".xlsx" style={{ display: 'none' }} onChange={(e) => handleFilePicked(e.target.files?.[0])} />
+            </>
+          )}
+          <button className={`${controls.btn} ${controls.pri} ${controls.sm}`} onClick={onAdd}>New Record</button>
+        </div>
       </div>
+
+      {canUpload && uploadErrors.length > 0 && (
+        <Banner kind="reject">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+            <b>Nothing was saved. Fix these rows and upload the file again:</b>
+            <button type="button" onClick={() => setUploadErrors([])} aria-label="Close" style={{ background: 'none', border: 0, cursor: 'pointer' }}>✕</button>
+          </div>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+            {uploadErrors.map((e) => <li key={e}>{e}</li>)}
+          </ul>
+        </Banner>
+      )}
 
       {forFilter.length === 0 ? (
         <div className={`${styles.card} ${styles.empty}`}>{clientHasNoHolidays ? 'No Records Found' : 'No data found'}</div>

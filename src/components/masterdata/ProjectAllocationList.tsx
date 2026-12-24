@@ -5,10 +5,12 @@ import styles from '../timesheet/EntryDrawer.module.css';
 /** Same vocabulary as BillingClassificationRules on the backend — which
  * categories (if any) are offered once a classification is picked. */
 const CATEGORY_OPTIONS: Record<TimeEntryClassification, TimeEntryBillingCategory[]> = {
-  Billable: ['AMS', 'T&M', 'FB'],
-  NonBillable: ['OH'],
-  PartialBillable: [],
+  Billable: ['AMS', 'T&M', 'FB', 'Hourly'],
+  NonBillable: ['OH', 'Shadow'],
+  PartialBillable: ['Hourly'],
 };
+/** HOURLY / SHADOW (Dec 2026): 'Shadow' is saved short (10-character column) and shown in full. */
+const categoryLabel = (c: string) => (c === 'Shadow' ? 'Shadow Resource' : c);
 
 const CLASSIFICATION_LABEL: Record<TimeEntryClassification, string> = {
   Billable: 'Billable',
@@ -17,8 +19,8 @@ const CLASSIFICATION_LABEL: Record<TimeEntryClassification, string> = {
 };
 
 /** An allocation is only ready to save once every field the classification
- * requires is actually filled in — Billable needs a category. OH for
- * Non-billable is optional (Dec 2026); PartialBillable takes none. */
+ * requires is actually filled in — Billable needs a category. OH / Shadow
+ * Resource for Non-billable and Hourly for Partial billable are optional (Dec 2026). */
 const categoryRequired = (a: EmployeeProjectAllocationInput) => a.classification === 'Billable';
 export function allocationIsComplete(a: EmployeeProjectAllocationInput): boolean {
   return !categoryRequired(a) || a.billingCategory !== null;
@@ -91,10 +93,10 @@ export function ProjectAllocationList({ projects, value, onChange, maxHeight = 2
                         key={opt}
                         type="button"
                         className={allocation.billingCategory === opt ? styles.on : ''}
-                        // Optional category (OH): click again to clear it.
+                        // Optional category (OH / Shadow Resource / Hourly on Partial billable): click again to clear it.
                         onClick={() => update(p.id, { billingCategory: !categoryRequired(allocation) && allocation.billingCategory === opt ? null : opt })}
                       >
-                        {opt}
+                        {categoryLabel(opt)}
                       </button>
                     ))}
                   </div>

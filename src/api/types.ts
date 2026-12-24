@@ -346,7 +346,9 @@ export interface UpdateEmployeeRequest {
 export type WeekHours = [number, number, number, number, number, number, number];
 
 export type TimeEntryClassification = 'Billable' | 'NonBillable' | 'PartialBillable';
-export type TimeEntryBillingCategory = 'AMS' | 'T&M' | 'FB' | 'OH';
+/** HOURLY / SHADOW (Dec 2026): 'Hourly' (Billable, Partial billable) and 'Shadow' (Non-billable,
+ * shown as "Shadow Resource" - the column holds 10 characters). */
+export type TimeEntryBillingCategory = 'AMS' | 'T&M' | 'FB' | 'OH' | 'Hourly' | 'Shadow';
 
 export interface TimeEntryDto {
   id: number;

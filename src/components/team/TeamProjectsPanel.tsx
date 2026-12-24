@@ -10,12 +10,14 @@ import styles from './TeamProjectsPanel.module.css';
  * admin) changes the billing type of an employee's EXISTING project allocations.
  * Adding / removing projects stays in Master Data (admins). */
 const TYPES = [
-  { value: 'Billable', label: 'Billable', code: 'B', categories: ['AMS', 'T&M', 'FB'] },
-  { value: 'PartialBillable', label: 'Partial billable', code: 'PB', categories: [] as string[] },
-  { value: 'NonBillable', label: 'Non-billable', code: 'NB', categories: ['OH'] },
+  { value: 'Billable', label: 'Billable', code: 'B', categories: ['AMS', 'T&M', 'FB', 'Hourly'] },
+  { value: 'PartialBillable', label: 'Partial billable', code: 'PB', categories: ['Hourly'] },
+  { value: 'NonBillable', label: 'Non-billable', code: 'NB', categories: ['OH', 'Shadow'] },
 ];
+/** HOURLY / SHADOW (Dec 2026): 'Shadow' is saved short (10-character column) and shown in full. */
+const categoryLabel = (c: string) => (c === 'Shadow' ? 'Shadow Resource' : c);
 const typeOf = (v: string) => TYPES.find((t) => t.value === v) ?? TYPES[0];
-const text = (c: string, cat: string | null) => `${typeOf(c).label}${cat ? ` · ${cat}` : ''}`;
+const text = (c: string, cat: string | null) => `${typeOf(c).label}${cat ? ` · ${categoryLabel(cat)}` : ''}`;
 const when = (iso: string) => new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export function TeamProjectsPanel({ employeeCode, onDone }: { employeeCode: string; onDone: () => void }) {
@@ -46,8 +48,8 @@ export function TeamProjectsPanel({ employeeCode, onDone }: { employeeCode: stri
   });
 
   function setType(projectId: number, classification: string) {
-    const cats = typeOf(classification).categories;
-    setEdits((s) => ({ ...s, [projectId]: { classification, billingCategory: cats.length === 1 ? cats[0] : null } }));
+    // Only Billable needs a category; the others start with none (all their categories are optional).
+    setEdits((s) => ({ ...s, [projectId]: { classification, billingCategory: null } }));
   }
   function setCategory(projectId: number, classification: string, billingCategory: string) {
     setEdits((s) => ({ ...s, [projectId]: { classification, billingCategory: billingCategory || null } }));
@@ -76,7 +78,7 @@ export function TeamProjectsPanel({ employeeCode, onDone }: { employeeCode: stri
             </select>
             <select className={controls.select} aria-label={`Billing category for ${a.projectName}`} value={billingCategory ?? ''} disabled={cats.length === 0}
               onChange={(e) => setCategory(a.projectId, classification, e.target.value)}>
-              {cats.length === 0 ? <option value="">—</option> : <>{classification === 'NonBillable' ? <option value="">None</option> : !billingCategory && <option value="">Pick…</option>}{cats.map((c) => <option key={c} value={c}>{c}</option>)}</>}
+              {cats.length === 0 ? <option value="">—</option> : <>{classification !== 'Billable' ? <option value="">None</option> : !billingCategory && <option value="">Pick…</option>}{cats.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}</>}
             </select>
             {changed && <div className={styles.was}>Was: {text(a.classification, a.billingCategory)}</div>}
           </div>

@@ -132,7 +132,7 @@ export function ResourceUtilisationPage() {
 
   // BILLABLE CATEGORY (Dec 2026): the category (AMS / T&M / FB) set on each Billable project
   // allocation. A person's Billable projects in the months in view that had the given status.
-  const CATEGORIES = ['AMS', 'T&M', 'FB', 'Not set'];
+  const CATEGORIES = ['AMS', 'T&M', 'FB', 'Hourly', 'Not set']; // HOURLY (Dec 2026)
   const showCategory = !!catStatus;
   const cs: UtilStatus = catStatus ?? 'B';
   const billableProjects = (r: UtilRowDto, status: UtilStatus) =>
