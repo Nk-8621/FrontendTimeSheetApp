@@ -13,11 +13,10 @@ export function joinSkills(list: string[]): string {
     .map((s) => s.trim()).join(', ');
 }
 
-/** " · .NET team" for the line under a name; "" when no team. */
+/** " · .NET" for the line under a name (the team as entered); "" when no team. */
 export function teamSuffix(team: string | null | undefined): string {
   const t = team?.trim();
-  if (!t) return '';
-  return ` · ${t}${/team$/i.test(t) ? '' : ' team'}`;
+  return t ? ` · ${t}` : '';
 }
 
 /** Text the search boxes also match: team + skills. */
