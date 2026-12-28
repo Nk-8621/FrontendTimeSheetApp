@@ -30,8 +30,13 @@ export function dayMonth(s: string): string {
   return `${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]}`;
 }
 
+/** "14 – 20 Dec, 2026"; a week across the new year shows both years: "28 Dec 2026 – 3 Jan 2027" (Dec 2026). */
 export function weekLabel(weekStart: string): string {
-  return `${dayMonth(weekStart)} – ${dayMonth(addDays(weekStart, 6))}, ${parseISO(weekStart).getUTCFullYear()}`;
+  const weekEnd = addDays(weekStart, 6);
+  const startYear = parseISO(weekStart).getUTCFullYear();
+  const endYear = parseISO(weekEnd).getUTCFullYear();
+  if (startYear !== endYear) return `${dayMonth(weekStart)} ${startYear} – ${dayMonth(weekEnd)} ${endYear}`;
+  return `${dayMonth(weekStart)} – ${dayMonth(weekEnd)}, ${startYear}`;
 }
 
 /** Today's date (YYYY-MM-DD) on the user's own clock, not UTC. */
