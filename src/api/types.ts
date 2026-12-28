@@ -328,6 +328,10 @@ export interface EmployeeDto {
   /** WELCOME EMAIL (Dec 2026): only on the create response - Sent, NoEmail,
    * NotConfigured, NotInTestGroup or Failed. */
   welcomeEmail?: string;
+  /** TEAM AND SKILLS (Dec 2026): optional tech team, e.g. ".NET". */
+  team?: string | null;
+  /** TEAM AND SKILLS (Dec 2026): optional, comma-separated, e.g. ".NET, React, SQL". */
+  skills?: string | null;
 }
 
 /** Admin edit of an existing employee (Resources tab › Edit). All fields are
@@ -340,6 +344,9 @@ export interface UpdateEmployeeRequest {
   managerEmployeeCode: string;
   /** CLIENT LOCATION (Dec 2026) */
   isAtClientLocation: boolean;
+  /** TEAM AND SKILLS (Dec 2026): "" clears. Skills = comma-separated. */
+  team?: string;
+  skills?: string;
 }
 
 /** Monday..Sunday, matching the backend's HoursByDay array order. */
@@ -572,6 +579,9 @@ export interface TeamComplianceRowDto {
   excludedFromNotify?: boolean;
   /** REPORTING MANAGER (Dec 2026): the employee's direct manager. */
   managerName?: string | null;
+  /** TEAM AND SKILLS (Dec 2026): shown under the name and matched by the search. */
+  team?: string | null;
+  skills?: string | null;
 }
 
 /** One logged line, with every level of the hierarchy resolved to a display
@@ -639,6 +649,9 @@ export interface ReportRollupRowDto {
   leaveDays?: number | null;
   /** REPORT CLIENT LOCATION (Dec 2026): employee row - at a client location (hours shown as Billable). */
   clientLocation?: boolean;
+  /** TEAM AND SKILLS (Dec 2026): employee row - shown under the name and matched by the search. */
+  team?: string | null;
+  skills?: string | null;
 }
 
 export type ReportApprovalStatus = 'all' | 'sub' | 'ok';

@@ -15,6 +15,7 @@ import { StatusPill } from '../components/ui/StatusPill';
 /** REPORT CLIENT LOCATION (Dec 2026): the tag shown next to people at a client location. */
 const CLIENT_LOCATION_PILL = { ClientLocation: { css: 'p-ok', label: 'Client location' } };
 import { useSession } from '../session/SessionContext';
+import { teamSuffix, teamSkillsSearchText } from '../lib/teamSkills'; // TEAM AND SKILLS (Dec 2026)
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './Reports.module.css';
 
@@ -106,7 +107,7 @@ export function ReportsPage() {
   const q = resSearch.trim().toLowerCase();
   const activeRows = isRes
     // SEARCH BY TAG (Dec 2026): the search also matches the "Not Started" / "Client location" tags.
-    ? rowsForTab.res.filter((r) => !q || `${r.key} ${r.employeeCode ?? ''} ${r.notStarted ? 'not started' : ''} ${r.clientLocation ? 'client location' : ''}`.toLowerCase().includes(q))
+    ? rowsForTab.res.filter((r) => !q || `${r.key} ${r.employeeCode ?? ''} ${r.notStarted ? 'not started' : ''} ${r.clientLocation ? 'client location' : ''} ${teamSkillsSearchText(r.team, r.skills)}`.toLowerCase().includes(q))
     : rowsForTab[tab];
   const activeTabMeta = tabs.find(([key]) => key === tab) ?? TABS[0];
 
@@ -225,7 +226,7 @@ export function ReportsPage() {
               {isRes && (
                 <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--rule)' }}>
                   <input className={controls.textInput} type="search" value={resSearch} onChange={(e) => setResSearch(e.target.value)}
-                    placeholder="Search by name, code, Not Started or Client location…" style={{ maxWidth: 400 }} />
+                    placeholder="Search by name, code, team, skill, Not Started or Client location…" style={{ maxWidth: 440 }} />
                 </div>
               )}
               {activeRows.length === 0 ? (
@@ -270,7 +271,9 @@ export function ReportsPage() {
                                     {isRes && r.notStarted && <span style={{ marginLeft: 8 }}><StatusPill status="NotStarted" /></span>}
                                     {isRes && r.clientLocation && <span style={{ marginLeft: 8 }}><StatusPill status="ClientLocation" labels={CLIENT_LOCATION_PILL} /></span>}
                                   </div>
-                                  {r.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{r.subLabel}</div>}
+                                  {r.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{r.subLabel}{teamSuffix(r.team)}</div>}
+                                  {/* TEAM AND SKILLS (Dec 2026) */}
+                                  {r.skills && <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--slate2)' }}>Skills: {r.skills}</div>}
                                 </div>
                               </div>
                             </td>
@@ -298,7 +301,8 @@ export function ReportsPage() {
                                   {/* REPORT CLIENT LOCATION (Dec 2026) */}
                                   {e.clientLocation && <span style={{ marginLeft: 8 }}><StatusPill status="ClientLocation" labels={CLIENT_LOCATION_PILL} /></span>}
                                 </div>
-                                {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}</div>}
+                                {e.subLabel && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{e.subLabel}{teamSuffix(e.team)}</div>}
+                                {e.skills && <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--slate2)' }}>Skills: {e.skills}</div>}
                               </td>
                               {preview && <td className="num" style={{ textAlign: 'right', color: isRes ? 'var(--slate)' : undefined }}>{/* RESOURCE-WISE (Dec 2026): a project line repeats the person's full Total hours. */}{isRes ? (r.availableHours != null ? r.availableHours.toFixed(1) : '—') : (e.availableHours != null ? e.availableHours.toFixed(1) : '—')}</td>}
                               <td className="num" style={{ textAlign: 'right' }}>{e.totalHours.toFixed(1)}</td>

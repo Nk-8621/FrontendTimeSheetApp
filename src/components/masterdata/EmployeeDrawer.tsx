@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { DepartmentDto, EmployeeDto, EmployeeProjectAllocationInput, ProjectDto } from '../../api/types';
 import { ProjectAllocationList, allocationIsComplete } from './ProjectAllocationList';
+import { TeamSkillsFields } from './TeamSkillsFields';
 import controls from '../../styles/controls.module.css';
 import styles from '../timesheet/EntryDrawer.module.css';
 
@@ -17,6 +18,8 @@ interface EmployeeDrawerProps {
     isExternal: boolean;
     employeeCode: string | null;
     allocations: EmployeeProjectAllocationInput[];
+    team: string | null;   // TEAM AND SKILLS (Dec 2026)
+    skills: string | null;
   }) => void;
   onCancel: () => void;
 }
@@ -30,6 +33,8 @@ export function EmployeeDrawer({ departments, employees, projects, onSave, onCan
   const [isExternal, setIsExternal] = useState(false);
   const [employeeCode, setEmployeeCode] = useState('');
   const [allocations, setAllocations] = useState<EmployeeProjectAllocationInput[]>([]);
+  const [team, setTeam] = useState('');     // TEAM AND SKILLS (Dec 2026)
+  const [skills, setSkills] = useState('');
   const [error, setError] = useState('');
 
   function handleSave() {
@@ -54,6 +59,8 @@ export function EmployeeDrawer({ departments, employees, projects, onSave, onCan
       isExternal,
       employeeCode: isExternal ? null : employeeCode.trim(),
       allocations,
+      team: team.trim() || null,
+      skills: skills.trim() || null,
     });
   }
 
@@ -123,6 +130,9 @@ export function EmployeeDrawer({ departments, employees, projects, onSave, onCan
           ))}
         </select>
       </div>
+
+      {/* TEAM AND SKILLS (Dec 2026) */}
+      <TeamSkillsFields team={team} skills={skills} onTeamChange={setTeam} onSkillsChange={setSkills} employees={employees} idPrefix="new-employee" />
 
       <div className={controls.field}>
         <label>Manager <span className={controls.req}>*</span></label>

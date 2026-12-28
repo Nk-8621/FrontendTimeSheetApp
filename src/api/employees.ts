@@ -24,6 +24,9 @@ export const employeesApi = {
    * the Add Employee form. Omit/empty to skip (allocations can always be
    * added later from the Resources tab). */
   allocations?: EmployeeProjectAllocationInput[] | null;
+  /** TEAM AND SKILLS (Dec 2026): both optional. Skills = comma-separated. */
+  team?: string | null;
+  skills?: string | null;
 }) => http.post<EmployeeDto>('/api/employees', request),
 
 update: (employeeCode: string, body: UpdateEmployeeRequest) => http.put<EmployeeDto>(`/api/employees/${employeeCode}`, body),

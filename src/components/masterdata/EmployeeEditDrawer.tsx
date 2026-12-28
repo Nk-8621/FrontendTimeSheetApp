@@ -3,6 +3,7 @@ import type { DepartmentDto, EmployeeDto, UpdateEmployeeRequest } from '../../ap
 import controls from '../../styles/controls.module.css';
 import styles from '../timesheet/EntryDrawer.module.css';
 import dstyles from './EmployeeEditDrawer.module.css';
+import { TeamSkillsFields } from './TeamSkillsFields';
 
 interface EmployeeEditDrawerProps {
   employee: EmployeeDto;
@@ -27,6 +28,8 @@ export function EmployeeEditDrawer({ employee, departments, employees, isSaving,
   const [departmentId, setDepartmentId] = useState<number | ''>(employee.departmentId);
   const [managerEmployeeCode, setManagerEmployeeCode] = useState(currentManager?.employeeCode ?? '');
   const [isAtClientLocation, setIsAtClientLocation] = useState(employee.isAtClientLocation ?? false);
+  const [team, setTeam] = useState(employee.team ?? '');       // TEAM AND SKILLS (Dec 2026)
+  const [skills, setSkills] = useState(employee.skills ?? '');
   const [error, setError] = useState('');
 
   // An employee can't manage themselves; the backend also blocks anyone who
@@ -49,6 +52,8 @@ export function EmployeeEditDrawer({ employee, departments, employees, isSaving,
       departmentId,
       managerEmployeeCode,
       isAtClientLocation,
+      team: team.trim(),     // "" clears it
+      skills: skills.trim(),
     });
   }
 
@@ -90,6 +95,9 @@ export function EmployeeEditDrawer({ employee, departments, employees, isSaving,
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       </div>
+
+      {/* TEAM AND SKILLS (Dec 2026) */}
+      <TeamSkillsFields team={team} skills={skills} onTeamChange={setTeam} onSkillsChange={setSkills} employees={employees} idPrefix="edit-employee" />
 
       <div className={controls.field}>
         <label htmlFor="edit-employee-manager">Manager <span className={controls.req}>*</span></label>

@@ -26,6 +26,7 @@ import { ApiError } from '../api/httpClient';
 import { useQuery } from '@tanstack/react-query';
 import { teamAllocationsApi } from '../api/teamAllocations';
 import { TeamProjectsPanel } from '../components/team/TeamProjectsPanel';
+import { teamSuffix, teamSkillsSearchText } from '../lib/teamSkills'; // TEAM AND SKILLS (Dec 2026)
 
 /** STATUS FILTER (Dec 2026): the statuses offered in the filter, in week order. */
 const STATUS_FILTER_OPTIONS = ['NotStarted', 'Draft', 'PendingL1', 'PendingL2', 'Rejected', 'Approved'];
@@ -105,7 +106,9 @@ function TeamComplianceRow({ row, weekStart, onProjects, showManager = false }: 
             <div style={{ width: 23, height: 23, borderRadius: '50%', background: 'var(--oxideTint)', color: 'var(--link)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-2xs)', fontWeight: 700, flexShrink: 0 }}>{initials}</div>
             <div>
               <div style={{ fontWeight: 600 }}>{row.fullName}</div>
-              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{row.designation}</div>
+              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)' }}>{row.designation}{teamSuffix(row.team)}</div>
+              {/* TEAM AND SKILLS (Dec 2026) */}
+              {row.skills && <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--slate2)' }}>Skills: {row.skills}</div>}
             </div>
           </div>
         </td>
@@ -221,7 +224,7 @@ export function TeamCompliancePage() {
     (!statusFilter || r.status === statusFilter) &&
     (!managerFilter || (r.managerName ?? '') === managerFilter) &&
     (!searchText ||
-    [r.fullName, r.employeeCode, r.designation, r.departmentName, r.managerName ?? '']
+    [r.fullName, r.employeeCode, r.designation, r.departmentName, r.managerName ?? '', teamSkillsSearchText(r.team, r.skills)]
       .some((v) => v?.toLowerCase().includes(searchText))));
   // NEVER NOTIFY (Dec 2026): people on the backend's exclude list are not offered.
   // REPORTING MANAGER (Dec 2026): dropdown options - every manager in the list, A-Z, with a count.
@@ -420,7 +423,7 @@ export function TeamCompliancePage() {
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by name, code, designation, department…"
+                  placeholder="Search by name, code, designation, department, team, skill…"
                   aria-label="Search team members"
                 />
               </div>
