@@ -41,7 +41,8 @@ export function useUpdateUserStory(employeeCode: string | undefined) {
 export function useDeleteUserStory(employeeCode: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => userStoriesApi.remove(employeeCode!, id),
+    // REMOVE FROM WEEK (Dec 2026): weekStart only when taking a story off one week.
+    mutationFn: ({ id, weekStart }: { id: number; weekStart?: string }) => userStoriesApi.remove(employeeCode!, id, weekStart),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: storiesKey(employeeCode ?? '') }),
   });
 }

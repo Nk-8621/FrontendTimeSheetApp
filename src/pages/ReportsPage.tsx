@@ -16,6 +16,8 @@ import { StatusPill } from '../components/ui/StatusPill';
 const CLIENT_LOCATION_PILL = { ClientLocation: { css: 'p-ok', label: 'Client location' } };
 import { useSession } from '../session/SessionContext';
 import { teamSuffix, teamSkillsSearchText } from '../lib/teamSkills'; // TEAM AND SKILLS (Dec 2026)
+import { ReportExtraFilters, type ReportExtraFilterValue } from '../components/reports/ReportExtraFilters';
+import { useExtraFilterNames } from '../components/reports/useExtraFilterNames';
 import kpiStyles from '../components/timesheet/KpiStrip.module.css';
 import styles from './Reports.module.css';
 
@@ -84,6 +86,15 @@ export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('dept');
   const { employeeCode: viewerCode, isAdmin } = useSession();
   const preview = isAdmin || REPORTS_PREVIEW.includes(viewerCode.trim().toUpperCase());
+  // REPORT CLIENT / PROJECT / EMPLOYEE FILTER (Dec 2026): admins only for now - to open it to
+  // managers too, set this to true (the backend already keeps each person to their own scope).
+  const showExtraFilters = isAdmin;
+  const [extra, setExtra] = useState<ReportExtraFilterValue>({ accountId: '', projectId: '', employeeCode: '' });
+  const [extraKey, setExtraKey] = useState(0); // bumped by Clear filters, to empty the employee box too
+  const extraFilters = showExtraFilters
+    ? { accountId: extra.accountId || undefined, projectId: extra.projectId || undefined, employeeCode: extra.employeeCode || undefined }
+    : undefined;
+  const extraNames = useExtraFilterNames(showExtraFilters ? extra : { accountId: '', projectId: '', employeeCode: '' });
   const tabs = preview ? [...TABS, RES_TAB] : TABS;
   // RESOURCE-WISE TAB (Dec 2026): search by name or employee code.
   const [resSearch, setResSearch] = useState('');
@@ -95,7 +106,7 @@ export function ReportsPage() {
   }
 
   const departments = useDepartments();
-  const { data, isError } = useReportsSummary(fromDate, toDate, departmentId || undefined, approvalStatus);
+  const { data, isError } = useReportsSummary(fromDate, toDate, departmentId || undefined, approvalStatus, extraFilters);
 
   const rowsForTab: Record<Tab, ReportRollupRowDto[]> = {
     dept: data?.departmentWise ?? [],
@@ -120,21 +131,23 @@ export function ReportsPage() {
     // Tell the user exactly what they're downloading before it starts.
     const departmentName = departments.data?.find((d) => d.id === departmentId)?.name ?? 'All departments';
     const statusName = STATUS_LABELS[approvalStatus];
+    const filterText = extraNames.length > 0 ? `, ${extraNames.join(', ')}` : ''; // REPORT FILTERS (Dec 2026)
     const ok = await confirm({
       title: 'Download Report',
-      message: `You are downloading ${departmentName}, ${statusName} (${ddmmyyyy(fromDate)} to ${ddmmyyyy(toDate)}).`,
+      message: `You are downloading ${departmentName}${filterText}, ${statusName} (${ddmmyyyy(fromDate)} to ${ddmmyyyy(toDate)}).`,
       confirmLabel: 'OK',
     });
     if (!ok) return;
 
     setIsDownloading(true);
     try {
-      const blob = await reportsApi.downloadSummaryExcel(fromDate, toDate, departmentId || undefined, approvalStatus);
+      const blob = await reportsApi.downloadSummaryExcel(fromDate, toDate, departmentId || undefined, approvalStatus, extraFilters);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       // Report_<Department>_<ApprovalStatus>_<fromDate DDMMYY>_<toDate DDMMYY>.xlsx
-      link.download = `Report_${fileSafe(departmentName)}_${fileSafe(statusName)}_${ddmmyy(fromDate)}_${ddmmyy(toDate)}.xlsx`;
+      // REPORT FILTERS (Dec 2026): the picked client / project / employee go after the department.
+      link.download = `Report_${fileSafe(departmentName)}${extraNames.map((n) => `_${fileSafe(n)}`).join('')}_${fileSafe(statusName)}_${ddmmyy(fromDate)}_${ddmmyy(toDate)}.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -172,12 +185,22 @@ export function ReportsPage() {
               <option value="ok">Approved</option>
             </select>
           </div>
+          {/* REPORT CLIENT / PROJECT / EMPLOYEE FILTER (Dec 2026) - admins for now */}
+          {showExtraFilters && <ReportExtraFilters key={extraKey} value={extra} onChange={setExtra} />}
           <div style={{ flex: 1 }} />
           <button className={controls.btn} onClick={handleDownload} disabled={datesInvalid || !data || data.actualHours === 0 || isDownloading}>
             {isDownloading ? 'Downloading…' : 'Download Report'}
           </button>
         </div>
 
+        {showExtraFilters && extraNames.length > 0 && (
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--slate)', margin: '-6px 0 12px' }}>
+            Showing only: <b style={{ color: 'var(--ink)' }}>{extraNames.join(' · ')}</b>
+            {' · '}
+            <button type="button" onClick={() => { setExtra({ accountId: '', projectId: '', employeeCode: '' }); setExtraKey((k) => k + 1); }}
+              style={{ background: 'none', border: 0, padding: 0, color: 'var(--link)', cursor: 'pointer', font: 'inherit' }}>Clear filters</button>
+          </div>
+        )}
         {datesInvalid && <Banner kind="warn">The To date can't be before the From date.</Banner>}
         {isError && <Banner kind="reject">Couldn't load the report — check that the backend API is reachable.</Banner>}
 

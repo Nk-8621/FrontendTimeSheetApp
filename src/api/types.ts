@@ -412,6 +412,14 @@ export interface UserStoryDto {
   taskCount: number;
 }
 
+/** REMOVE FROM WEEK (Dec 2026): what the delete button did - deleted, or only taken off the
+ * selected week (startDate / endDate = the story's new dates). */
+export interface DeleteUserStoryResultDto {
+  deleted: boolean;
+  startDate: string | null;
+  endDate: string | null;
+}
+
 export interface CreateUserStoryRequest {
   name: string;
   /** null = no project (only for employees with no allocated projects) - the

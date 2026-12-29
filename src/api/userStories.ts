@@ -2,6 +2,7 @@ import { http } from './httpClient';
 import type {
   CreateProjectStoryNameRequest,
   CreateUserStoryRequest,
+  DeleteUserStoryResultDto,
   ManagedProjectDto,
   ProjectStoryNameDto,
   UpdateProjectStoryNameRequest,
@@ -18,9 +19,10 @@ export const userStoriesApi = {
   update: (employeeCode: string, userStoryId: number, body: UpdateUserStoryRequest) =>
     http.put<UserStoryDto>(`/api/user-stories/${employeeCode}/${userStoryId}`, body),
 
-  // Only works for a story with no tasks in any week.
-  remove: (employeeCode: string, userStoryId: number) =>
-    http.delete<void>(`/api/user-stories/${employeeCode}/${userStoryId}`),
+  // Deletes a story with no tasks in any week. REMOVE FROM WEEK (Dec 2026): with weekStart, a
+  // story with tasks only in other weeks is taken off that week instead (its dates shrink).
+  remove: (employeeCode: string, userStoryId: number, weekStart?: string) =>
+    http.delete<DeleteUserStoryResultDto>(`/api/user-stories/${employeeCode}/${userStoryId}${weekStart ? `?weekStart=${weekStart}` : ''}`),
 };
 
 /** Story names managers add for their projects (signed-in user decides access). */

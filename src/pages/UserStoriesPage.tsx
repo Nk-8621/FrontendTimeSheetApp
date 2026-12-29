@@ -13,11 +13,20 @@ import { useSession } from '../session/SessionContext';
 import { useWeek } from '../hooks/api/useTimesheet';
 import { useDeleteUserStory, useUserStories } from '../hooks/api/useUserStories';
 import { ApiError } from '../api/httpClient';
-import { mondayOf, addDays, toISO, rangesOverlap } from '../lib/dates';
+import { mondayOf, addDays, toISO, rangesOverlap, dayMonth } from '../lib/dates';
 import type { UserStoryDto, TimeEntryDto } from '../api/types';
 import controls from '../styles/controls.module.css';
 import styles from '../components/userStories/UserStories.module.css';
 import psStyles from '../components/userStories/ProjectStories.module.css';
+
+/** "30 Nov – 6 Dec 2026"; both years when the dates cross a new year ("28 Dec 2026 – 3 Jan 2027"). */
+function rangeText(start: string, end: string): string {
+  const startYear = start.slice(0, 4);
+  const endYear = end.slice(0, 4);
+  return startYear === endYear
+    ? `${dayMonth(start)} – ${dayMonth(end)} ${endYear}`
+    : `${dayMonth(start)} ${startYear} – ${dayMonth(end)} ${endYear}`;
+}
 
 /** Which stories to show for the selected week: a story shows if its
  * start-end dates overlap the week, or if it already has tasks in that week
@@ -87,20 +96,32 @@ export function UserStoriesPage() {
   }
 
   async function handleDeleteStory(story: UserStoryDto) {
-    // Always clickable (a grey button looks broken); a story with tasks just explains why it can't go.
-    if (story.taskCount > 0) {
-      toast(`"${story.name}" has tasks logged under it - remove its tasks first, then delete the story.`, 'bad');
+    // Always clickable (a grey button looks broken); a story with tasks this week just explains why it can't go.
+    const tasksThisWeek = (week?.entries ?? []).filter((e) => e.userStoryId === story.id).length;
+    if (tasksThisWeek > 0) {
+      toast(`"${story.name}" has tasks in this week - remove them first, then delete the story.`, 'bad');
       return;
     }
-    const ok = await confirm({
-      title: 'Delete user story?',
-      message: `"${story.name}" will be deleted. This can't be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
+    // REMOVE FROM WEEK (Dec 2026): no tasks this week but tasks in other weeks - take it off this
+    // week only (the server shrinks its dates to the weeks it has tasks in). No tasks at all - delete.
+    const removeFromWeek = story.taskCount > 0;
+    const ok = await confirm(removeFromWeek
+      ? {
+          title: 'Remove from this week?',
+          message: `"${story.name}" has tasks in other weeks, so it isn't deleted. It will be taken off this week and stay in the weeks where it has tasks.`,
+          confirmLabel: 'Remove',
+        }
+      : {
+          title: 'Delete user story?',
+          message: `"${story.name}" will be deleted. This can't be undone.`,
+          confirmLabel: 'Delete',
+          danger: true,
+        });
     if (!ok) return;
-    deleteStory.mutate(story.id, {
-      onSuccess: () => toast('User story deleted', 'ok'),
+    deleteStory.mutate({ id: story.id, weekStart: removeFromWeek ? weekStart : undefined }, {
+      onSuccess: (result) => toast(result?.deleted === false && result.startDate && result.endDate
+        ? `Removed from this week. "${story.name}" now runs ${rangeText(result.startDate, result.endDate)}, where it has tasks.`
+        : 'User story deleted', 'ok'),
       onError: (err) => toast(err instanceof ApiError ? err.message : 'Could not delete the user story', 'bad'),
     });
   }
