@@ -69,6 +69,11 @@ export function MasterDataPage() {
   // One search box, shared by the long list tabs (Customers, Projects,
   // Resources) and cleared on every tab switch.
   const [search, setSearch] = useState('');
+  // PROJECT LIST (Dec 2026): quick filters above the Project List.
+  const [projStatus, setProjStatus] = useState<'active' | 'inactive' | 'all'>('active');
+  const [projCustomer, setProjCustomer] = useState('');
+  const [projTypeFilter, setProjTypeFilter] = useState<number | ''>('');
+  const [projStageFilter, setProjStageFilter] = useState<number | 'none' | ''>('');
   // DEACTIVATED (Dec 2026): Resources shows active employees; the
   // "Deactivated (n)" button switches to the deactivated ones and back.
   const [showDeactivated, setShowDeactivated] = useState(false);
@@ -111,8 +116,17 @@ export function MasterDataPage() {
   const matches = (...values: (string | null | undefined)[]) =>
     !searchText || values.some((v) => v?.toLowerCase().includes(searchText));
   const filteredAccounts = (accounts.data ?? []).filter((a) => matches(a.name, a.accountType, deptName(a.departmentId)));
-  const filteredProjects = (projects.data ?? []).filter((p) =>
-    matches(p.code, p.name, accName(p.accountId), p.projectTypeName, p.projectStageName, p.projectLeadEmployeeName, p.projectManagerEmployeeName));
+  const searchedProjects = (projects.data ?? []).filter((p) =>
+    matches(p.code, p.name, accName(p.accountId), p.projectTypeName, p.projectStageName, p.projectLeadEmployeeName, p.projectManagerEmployeeName, p.customerPO));
+  // PROJECT LIST (Dec 2026): Customer / Project type / Stage filters, then
+  // Active / Inactive / All (its counts follow the other filters).
+  const projFiltered = searchedProjects.filter((p) =>
+    (projCustomer === '' || accName(p.accountId) === projCustomer)
+    && (projTypeFilter === '' || p.projectTypeId === projTypeFilter)
+    && (projStageFilter === '' || (projStageFilter === 'none' ? p.projectStageId == null : p.projectStageId === projStageFilter)));
+  const projActiveCount = projFiltered.filter((p) => p.isActive).length;
+  const filteredProjects = projFiltered.filter((p) => projStatus === 'all' || p.isActive === (projStatus === 'active'));
+  const projCustomerNames = Array.from(new Set((projects.data ?? []).map((p) => accName(p.accountId)).filter(Boolean))).sort((a, b) => a.localeCompare(b));
   // Always A-Z by name: the server sends employees in no fixed order, so the
   // list used to jump around after a save (e.g. editing someone's projects).
   const deactivatedCount = (employees.data ?? []).filter((e) => !e.isActive).length;
@@ -498,7 +512,7 @@ export function MasterDataPage() {
           <>
             <div className={styles.tabs}>
               {TABS.map(([key, label]) => (
-                <button key={key} className={tab === key ? styles.on : ''} onClick={() => { setTab(key); setSearch(''); setShowDeactivated(false); }}>{label}</button>
+                <button key={key} className={tab === key ? styles.on : ''} onClick={() => { setTab(key); setSearch(''); setShowDeactivated(false); setProjStatus('active'); setProjCustomer(''); setProjTypeFilter(''); setProjStageFilter(''); }}>{label}</button>
               ))}
             </div>
 
@@ -515,6 +529,51 @@ export function MasterDataPage() {
                       placeholder={tab === 'res' ? 'Search by name, code, designation, department…' : tab === 'proj' ? 'Search by code, name, customer, type, lead…' : 'Search by name, type, department…'}
                       aria-label="Search this list"
                     />
+                  </div>
+                )}
+                {tab === 'proj' && (
+                  // PROJECT LIST (Dec 2026): quick filters.
+                  <div className={styles.projFilters}>
+                    <div className={styles.statusToggle} role="group" aria-label="Show active, inactive or all projects">
+                      <button className={`${styles.stActive} ${projStatus === 'active' ? styles.stOn : ''}`} onClick={() => setProjStatus('active')} aria-pressed={projStatus === 'active'}>
+                        Active ({projActiveCount})
+                      </button>
+                      <button className={`${styles.stDeactivated} ${projStatus === 'inactive' ? styles.stOn : ''}`} onClick={() => setProjStatus('inactive')} aria-pressed={projStatus === 'inactive'}>
+                        Inactive ({projFiltered.length - projActiveCount})
+                      </button>
+                      <button className={`${styles.stAll} ${projStatus === 'all' ? styles.stOn : ''}`} onClick={() => setProjStatus('all')} aria-pressed={projStatus === 'all'}>
+                        All ({projFiltered.length})
+                      </button>
+                    </div>
+                    <select className={`${controls.select} ${styles.filterSelect}`} value={projCustomer} onChange={(e) => setProjCustomer(e.target.value)} aria-label="Filter by customer">
+                      <option value="">All customers</option>
+                      {projCustomerNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    <select
+                      className={`${controls.select} ${styles.filterSelect}`}
+                      value={projTypeFilter}
+                      onChange={(e) => { setProjTypeFilter(e.target.value ? Number(e.target.value) : ''); setProjStageFilter(''); }}
+                      aria-label="Filter by project type"
+                    >
+                      <option value="">All project types</option>
+                      {(projectTypes.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                    <select
+                      className={`${controls.select} ${styles.filterSelect}`}
+                      value={projStageFilter}
+                      onChange={(e) => setProjStageFilter(e.target.value === '' ? '' : e.target.value === 'none' ? 'none' : Number(e.target.value))}
+                      aria-label="Filter by project stage"
+                    >
+                      <option value="">All stages</option>
+                      <option value="none">No stage</option>
+                      {projTypeFilter !== ''
+                        ? (stagesByType.get(projTypeFilter) ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)
+                        : (projectTypes.data ?? []).filter((t) => (stagesByType.get(t.id) ?? []).length > 0).map((t) => (
+                          <optgroup key={t.id} label={t.name}>
+                            {(stagesByType.get(t.id) ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          </optgroup>
+                        ))}
+                    </select>
                   </div>
                 )}
                 {tab === 'res' && (
@@ -578,34 +637,34 @@ export function MasterDataPage() {
             )}
 
             {tab === 'proj' && (
-              // PROJECT STAGE (Dec 2026): Project stage column added; Modules column
-              // and Sync modules hidden (modulesUi.ts). Fixed column widths so the
-              // columns line up and long names wrap inside their own column.
+              // PROJECT LIST (Dec 2026): related details share a column, one under
+              // the other (11 columns -> 6). Modules column and Sync modules stay
+              // hidden (modulesUi.ts).
               <RecordsCard count={filteredProjects.length} tableClassName={styles.projectTable}>
                 <colgroup>
-                  <col style={{ width: 165 }} />
-                  <col style={{ width: 110 }} />
-                  <col style={{ width: 190 }} />
-                  <col style={{ width: 120 }} />
-                  <col style={{ width: 140 }} />
-                  <col style={{ width: 90 }} />
-                  <col style={{ width: 120 }} />
-                  <col style={{ width: 90 }} />
-                  <col style={{ width: 115 }} />
-                  <col style={{ width: 115 }} />
+                  <col style={{ width: '25%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '25%' }} />
                   {MODULES_UI_ENABLED && <col style={{ width: 80 }} />}
-                  <col style={{ width: 100 }} />
+                  <col style={{ width: '11%' }} />
                   {MODULES_UI_ENABLED && <col style={{ width: 140 }} />}
                   <col style={{ width: 44 }} />
                 </colgroup>
-                <thead><tr><th>Project</th><th>Customer / Internal</th><th>Start – End</th><th>Project type</th><th>Project stage</th><th>Default type</th><th>Bill type</th><th>Customer PO</th><th>Project lead</th><th>Project manager</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Modules</th>}<th>Status</th>{MODULES_UI_ENABLED && <th />}<th className={styles.editCol} /></tr></thead>
+                <thead><tr><th>Project</th><th>Dates</th><th>Type · Stage</th><th>Billing</th><th>People</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Modules</th>}<th>Status</th>{MODULES_UI_ENABLED && <th />}<th className={styles.editCol} /></tr></thead>
                 <tbody>
+                  {filteredProjects.length === 0 && (
+                    <tr><td colSpan={MODULES_UI_ENABLED ? 9 : 7} style={{ color: 'var(--slate)', textAlign: 'center', padding: 20 }}>No projects match these filters.</td></tr>
+                  )}
                   {filteredProjects.map((p) => {
                     const stage = p.projectStageId != null ? stageInfo.get(p.projectStageId) : undefined;
+                    const customer = accName(p.accountId);
                     return (
                       <tr key={p.id}>
                         <td>
-                          {p.name}
+                          <div className={styles.cellMain}>{p.name}</div>
+                          <div className={styles.cellSub}>{customer}{p.customerPO ? ` · PO ${p.customerPO}` : ''}</div>
                           {/* Created by an employee via "+ Others" on Add Task Line - still
                               under "Pending Classification" until an admin fixes it up. */}
                           {p.needsReview && (
@@ -614,19 +673,36 @@ export function MasterDataPage() {
                             </div>
                           )}
                         </td>
-                        <td style={{ color: 'var(--slate)' }}>{accName(p.accountId)}</td>
-                        <td className={styles.nowrap} style={{ color: 'var(--slate)' }}>
-                          {p.startDate ? `${projectDate(p.startDate)} – ${p.endDate ? projectDate(p.endDate) : 'No end'}` : 'Not set'}
+                        <td>
+                          {p.startDate ? (
+                            <>
+                              <div className={styles.nowrap}>{projectDate(p.startDate)}</div>
+                              <div className={`${styles.cellSub} ${styles.nowrap}`}>to {p.endDate ? projectDate(p.endDate) : 'No end'}</div>
+                            </>
+                          ) : <span style={{ color: 'var(--slate)' }}>Not set</span>}
                         </td>
-                        <td style={{ color: 'var(--slate)' }}>{p.projectTypeName ?? '—'}</td>
                         <td title={stage?.description ?? undefined}>
-                          {p.projectStageName ?? <span style={{ color: 'var(--slate)' }}>—</span>}
+                          {p.projectTypeName ? (
+                            <>
+                              <div>{p.projectTypeName}</div>
+                              <div className={styles.cellSub}>{p.projectStageName ?? 'No stage'}</div>
+                            </>
+                          ) : <span style={{ color: 'var(--slate)' }}>—</span>}
                         </td>
-                        <td>{CLASSIFICATION_LABELS[p.defaultBillable]}</td>
-                        <td style={{ color: 'var(--slate)' }}>{p.billingType ?? '—'}</td>
-                        <td style={{ color: 'var(--slate)' }}>{p.customerPO ?? '—'}</td>
-                        <td style={{ color: 'var(--slate)' }}>{p.projectLeadEmployeeName ?? '—'}</td>
-                        <td style={{ color: 'var(--slate)' }}>{p.projectManagerEmployeeName ?? '—'}</td>
+                        <td>
+                          <div>{CLASSIFICATION_LABELS[p.defaultBillable]}</div>
+                          {p.billingType && <div className={styles.cellSub}>{p.billingType}</div>}
+                        </td>
+                        <td>
+                          {p.projectLeadEmployeeName || p.projectManagerEmployeeName ? (
+                            <div className={styles.peopleGrid}>
+                              <span className={styles.peopleLabel}>Lead</span>
+                              <span>{p.projectLeadEmployeeName ?? '—'}</span>
+                              <span className={styles.peopleLabel}>Project Manager</span>
+                              <span>{p.projectManagerEmployeeName ?? '—'}</span>
+                            </div>
+                          ) : <span style={{ color: 'var(--slate)' }}>—</span>}
+                        </td>
                         {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{modules.data?.filter((m) => m.projectId === p.id).length ?? 0}</td>}
                         <td><StatusPill status={p.isActive ? 'Active' : 'Inactive'} labels={ACTIVE_STATUS_LABELS} /></td>
                         {MODULES_UI_ENABLED && (
