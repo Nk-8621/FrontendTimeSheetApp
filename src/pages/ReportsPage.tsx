@@ -221,17 +221,18 @@ export function ReportsPage() {
               <div className={`${kpiStyles.kpi} ${kpiStyles.g}`}>
                 <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="coins" /></span>Billable</div>
                 <div className={kpiStyles.v}>{data.billableHours.toFixed(0)}<small> h</small></div>
-                <div className={kpiStyles.d}>{data.actualHours ? Math.round((data.billableHours / data.actualHours) * 100) : 0}% of actual</div>
+                {/* REPORT CARD % (Dec 2026): always out of the period's total hours. */}
+                <div className={kpiStyles.d}>{data.totalAvailableHours ? Math.round((data.billableHours / data.totalAvailableHours) * 100) : 0}% of total hours</div>
               </div>
               <div className={`${kpiStyles.kpi} ${kpiStyles.p}`}>
                 <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="halfCircle" /></span>Partial billable</div>
                 <div className={kpiStyles.v}>{data.totalPartialBillableHours.toFixed(0)}<small> h</small></div>
-                <div className={kpiStyles.d}>{data.actualHours ? Math.round((data.totalPartialBillableHours / data.actualHours) * 100) : 0}% of actual</div>
+                <div className={kpiStyles.d}>{data.totalAvailableHours ? Math.round((data.totalPartialBillableHours / data.totalAvailableHours) * 100) : 0}% of total hours</div>
               </div>
               <div className={`${kpiStyles.kpi} ${kpiStyles.w}`}>
                 <div className={kpiStyles.k}><span className={kpiStyles.tile}><Icon name="minusCircle" /></span>Non-billable</div>
                 <div className={kpiStyles.v}>{data.nonBillableHours.toFixed(0)}<small> h</small></div>
-                <div className={kpiStyles.d}>{data.actualHours ? Math.round((data.nonBillableHours / data.actualHours) * 100) : 0}% of actual</div>
+                <div className={kpiStyles.d}>{data.totalAvailableHours ? Math.round((data.nonBillableHours / data.totalAvailableHours) * 100) : 0}% of total hours</div>
               </div>
               {/* RESOURCES CARD (Dec 2026): people who logged hours / everyone expected to. */}
               <div className={kpiStyles.kpi} title="People who logged any hours between the selected dates (matching the filters), out of everyone expected to fill a timesheet in this period.">
