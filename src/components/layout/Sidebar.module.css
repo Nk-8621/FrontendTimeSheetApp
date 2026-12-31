@@ -58,7 +58,8 @@
   font-size: var(--fs-base);
   font-weight: 500;
   text-decoration: none;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, transform 0.15s ease;
+  transform-origin: left center; /* NAV HOVER ZOOM (Dec 2026): grows to the right, inside the rail's padding */
 }
 .item svg {
   width: var(--icon-sm);
@@ -69,6 +70,16 @@
 .item:hover {
   background: var(--railHover);
   color: var(--railInkOn);
+  transform: scale(1.04); /* NAV HOVER ZOOM (Dec 2026) */
+}
+/* NAV HOVER ZOOM (Dec 2026): no zoom for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .item:hover {
+    transform: none;
+  }
 }
 .item.on {
   background: var(--railActive);

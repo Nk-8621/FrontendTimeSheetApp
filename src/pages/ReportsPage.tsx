@@ -68,7 +68,8 @@ function hoursWithPct(hours: number, total: number) {
   return (
     <>
       {hours.toFixed(1)}
-      <span style={{ color: 'var(--slate2)', fontSize: 'var(--fs-xs)', marginLeft: 4 }}>({pct}%)</span>
+      {/* Darker grey (Dec 2026) so the % reads clearly. */}
+      <span style={{ color: 'var(--slate)', fontSize: 'var(--fs-xs)', marginLeft: 4 }}>({pct}%)</span>
     </>
   );
 }
