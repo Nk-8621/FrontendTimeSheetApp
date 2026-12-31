@@ -74,6 +74,9 @@ export function MasterDataPage() {
   const [projCustomer, setProjCustomer] = useState('');
   const [projTypeFilter, setProjTypeFilter] = useState<number | ''>('');
   const [projStageFilter, setProjStageFilter] = useState<number | 'none' | ''>('');
+  // RESOURCES (Dec 2026): Department / Primary client filters.
+  const [resDeptFilter, setResDeptFilter] = useState<number | ''>('');
+  const [resClientFilter, setResClientFilter] = useState<string>(''); // client name, or '__none' = no client set
   // DEACTIVATED (Dec 2026): Resources shows active employees; the
   // "Deactivated (n)" button switches to the deactivated ones and back.
   const [showDeactivated, setShowDeactivated] = useState(false);
@@ -129,8 +132,18 @@ export function MasterDataPage() {
   const projCustomerNames = Array.from(new Set((projects.data ?? []).map((p) => accName(p.accountId)).filter(Boolean))).sort((a, b) => a.localeCompare(b));
   // Always A-Z by name: the server sends employees in no fixed order, so the
   // list used to jump around after a save (e.g. editing someone's projects).
-  const deactivatedCount = (employees.data ?? []).filter((e) => !e.isActive).length;
-  const filteredEmployees = (employees.data ?? [])
+  // RESOURCES (Dec 2026): Department / Primary client filters - the Active /
+  // Inactive counts follow them.
+  const clientNameOf = (e: EmployeeDto) => (e.primaryAccountId != null ? accName(e.primaryAccountId) : '');
+  const resFiltered = (employees.data ?? []).filter((e) =>
+    (resDeptFilter === '' || e.departmentId === resDeptFilter)
+    && (resClientFilter === '' || (resClientFilter === '__none' ? e.primaryAccountId == null : clientNameOf(e) === resClientFilter)));
+  const deactivatedCount = resFiltered.filter((e) => !e.isActive).length;
+  const resDeptOptions = (departments.data ?? [])
+    .filter((d) => (employees.data ?? []).some((e) => e.departmentId === d.id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const resClientNames = Array.from(new Set((employees.data ?? []).map(clientNameOf).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const filteredEmployees = resFiltered
     .filter((e) => e.isActive !== showDeactivated)
     .filter((e) => matches(e.fullName, e.employeeCode, e.designation, deptName(e.departmentId), e.managerName))
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
@@ -512,7 +525,7 @@ export function MasterDataPage() {
           <>
             <div className={styles.tabs}>
               {TABS.map(([key, label]) => (
-                <button key={key} className={tab === key ? styles.on : ''} onClick={() => { setTab(key); setSearch(''); setShowDeactivated(false); setProjStatus('active'); setProjCustomer(''); setProjTypeFilter(''); setProjStageFilter(''); }}>{label}</button>
+                <button key={key} className={tab === key ? styles.on : ''} onClick={() => { setTab(key); setSearch(''); setShowDeactivated(false); setProjStatus('active'); setProjCustomer(''); setProjTypeFilter(''); setProjStageFilter(''); setResDeptFilter(''); setResClientFilter(''); }}>{label}</button>
               ))}
             </div>
 
@@ -577,13 +590,27 @@ export function MasterDataPage() {
                   </div>
                 )}
                 {tab === 'res' && (
-                  <div className={`${styles.statusToggle} ${styles.toolbarAction}`} role="group" aria-label="Show active or inactive resources">
+                  // RESOURCES (Dec 2026): Department / Primary client filters, then Active / Inactive.
+                  <div className={styles.projFilters}>
+                    <select className={`${controls.select} ${styles.filterSelect}`} value={resDeptFilter} onChange={(e) => setResDeptFilter(e.target.value ? Number(e.target.value) : '')} aria-label="Filter by department">
+                      <option value="">All departments</option>
+                      {resDeptOptions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                    <select className={`${controls.select} ${styles.filterSelect}`} value={resClientFilter} onChange={(e) => setResClientFilter(e.target.value)} aria-label="Filter by primary client">
+                      <option value="">All primary clients</option>
+                      <option value="__none">No client set</option>
+                      {resClientNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </div>
+                )}
+                {tab === 'res' && (
+                  <div className={styles.statusToggle} role="group" aria-label="Show active or inactive resources">
                     <button
                       className={`${styles.stActive} ${!showDeactivated ? styles.stOn : ''}`}
                       onClick={() => setShowDeactivated(false)}
                       aria-pressed={!showDeactivated}
                     >
-                      Active ({(employees.data ?? []).length - deactivatedCount})
+                      Active ({resFiltered.length - deactivatedCount})
                     </button>
                     <button
                       className={`${styles.stDeactivated} ${showDeactivated ? styles.stOn : ''}`}
@@ -595,7 +622,7 @@ export function MasterDataPage() {
                   </div>
                 )}
                 {addHandlers[tab] && (
-                  <button className={`${controls.btn} ${controls.pri} ${controls.sm} ${tab === 'res' ? '' : styles.toolbarAction}`} onClick={addHandlers[tab]!}>New Record</button>
+                  <button className={`${controls.btn} ${controls.pri} ${controls.sm} ${styles.toolbarAction}`} onClick={addHandlers[tab]!}>New Record</button>
                 )}
               </div>
             )}
@@ -785,9 +812,22 @@ export function MasterDataPage() {
             )}
 
             {tab === 'res' && (
-              <RecordsCard count={filteredEmployees.length}>
-                <thead><tr><th>Resource</th><th>Designation</th><th>Department</th><th>Level 1 approver</th><th>Level 2 approver</th><th>Primary client</th><th>Status</th><th style={{ width: 150 }} /></tr></thead>
+              // RESOURCES (Dec 2026): designation under the name, both approvers in
+              // one column (7 columns -> 5).
+              <RecordsCard count={filteredEmployees.length} tableClassName={styles.projectTable}>
+                <colgroup>
+                  <col style={{ width: '27%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '26%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: 160 }} />
+                </colgroup>
+                <thead><tr><th>Resource</th><th>Department</th><th>Approvers</th><th>Primary client</th><th>Status</th><th /></tr></thead>
                 <tbody>
+                  {filteredEmployees.length === 0 && (
+                    <tr><td colSpan={6} style={{ color: 'var(--slate)', textAlign: 'center', padding: 20 }}>No resources match these filters.</td></tr>
+                  )}
                   {filteredEmployees.map((e) => (
                     <ResourceRow
                       key={e.id}
@@ -875,22 +915,28 @@ function ResourceRow({
   return (
     <tr style={{ opacity: employee.isActive ? 1 : 0.55 }}>
       <td>
-        <b style={{ display: 'inline-block', minWidth: 160 }}>{employee.fullName}</b>
+        <span className={styles.cellMain}>{employee.fullName}</span>
         {employee.isAtClientLocation && (
           <span className={styles.clientTag} title="Works at client location - no timesheet, left out of Reports, Team Compliance, Effective Hours and reminders.">At client location</span>
         )}
+        {employee.designation && <div className={styles.cellSub}>{employee.designation}</div>}
       </td>
-      <td style={{ color: 'var(--slate)' }}>{employee.designation}</td>
-      <td style={{ color: 'var(--slate)', whiteSpace: 'nowrap' }}>{deptName(employee.departmentId)}</td>
-      <td style={{ whiteSpace: 'nowrap' }}>{manager?.fullName ?? '—'}</td>
-      <td style={{ whiteSpace: 'nowrap' }}>{skipManager?.fullName ?? '—'}</td>
+      <td>{deptName(employee.departmentId)}</td>
+      <td>
+        <div className={styles.peopleGrid}>
+          <span className={styles.peopleLabel}>Level 1</span>
+          <span>{manager?.fullName ?? '—'}</span>
+          <span className={styles.peopleLabel}>Level 2</span>
+          <span>{skipManager?.fullName ?? '—'}</span>
+        </div>
+      </td>
       <td>
         <select
           className={controls.select}
           value={employee.primaryAccountId ?? ''}
           onChange={(e) => handleChange(e.target.value)}
           disabled={setPrimaryAccount.isPending || !employee.isActive}
-          style={{ fontSize: 12, minWidth: 150 }}
+          style={{ fontSize: 12, width: '100%' }}
           title={accounts.find((a) => a.id === employee.primaryAccountId)?.name ?? 'No client set'}
         >
           <option value="">No client set</option>
