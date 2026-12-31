@@ -51,9 +51,9 @@ const TABS: [Tab, string][] = [
 
 /** A tab's table content, wrapped in the wireframe's card + record-count
  * footer — the one shared shell every tab below renders into. */
-function RecordsCard({ count, children, tableClassName }: { count: number; children: ReactNode; tableClassName?: string }) {
+function RecordsCard({ count, children, tableClassName, cardClassName }: { count: number; children: ReactNode; tableClassName?: string; cardClassName?: string }) {
   return (
-    <div className={styles.card}>
+    <div className={`${styles.card} ${cardClassName ?? ''}`}>
       <div className={styles.tableScroll}>
         <table className={`${styles.plainTable} ${tableClassName ?? ''}`}>{children}</table>
       </div>
@@ -123,15 +123,15 @@ export function MasterDataPage() {
   const showSearch = tab === 'acc' || tab === 'proj' || tab === 'res';
 
   // PROJECT STAGE (Dec 2026): each type's stages in order, and each stage's
-  // place in its list ("Stage 2 of 8") and description, by stage id.
+  // description by stage id (shown on hover in Project List).
   const stagesByType = new Map<number, ProjectTypeStageDto[]>();
   for (const s of projectTypeStages.data ?? []) {
     stagesByType.set(s.projectTypeId, [...(stagesByType.get(s.projectTypeId) ?? []), s]);
   }
-  const stageInfo = new Map<number, { position: number; count: number; description: string | null }>();
+  const stageInfo = new Map<number, { description: string | null }>();
   for (const list of stagesByType.values()) {
     list.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
-      .forEach((s, i) => stageInfo.set(s.id, { position: i + 1, count: list.length, description: s.description }));
+      .forEach((s) => stageInfo.set(s.id, { description: s.description }));
   }
 
   function showError(err: unknown, fallback: string) {
@@ -621,9 +621,6 @@ export function MasterDataPage() {
                         <td style={{ color: 'var(--slate)' }}>{p.projectTypeName ?? '—'}</td>
                         <td title={stage?.description ?? undefined}>
                           {p.projectStageName ?? <span style={{ color: 'var(--slate)' }}>—</span>}
-                          {stage && (
-                            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)', marginTop: 2 }}>Stage {stage.position} of {stage.count}</div>
-                          )}
                         </td>
                         <td>{CLASSIFICATION_LABELS[p.defaultBillable]}</td>
                         <td style={{ color: 'var(--slate)' }}>{p.billingType ?? '—'}</td>
@@ -666,16 +663,18 @@ export function MasterDataPage() {
             {tab === 'ptype' && (
               // PROJECT STAGE (Dec 2026): each type's stages (HR's list). The old
               // module/task template counts and Templates button are hidden (modulesUi.ts).
-              <RecordsCard count={projectTypes.data?.length ?? 0} tableClassName={styles.typeTable}>
+              // Compact card (only as wide as its columns) while the stage list
+              // itself sits under the Stages button.
+              <RecordsCard count={projectTypes.data?.length ?? 0} tableClassName={styles.typeTable} cardClassName={MODULES_UI_ENABLED ? undefined : styles.compactCard}>
                 <colgroup>
-                  <col style={{ width: 200 }} />
-                  <col />
+                  <col style={{ width: 260 }} />
+                  <col style={{ width: 100 }} />
                   {MODULES_UI_ENABLED && <col style={{ width: 90 }} />}
                   {MODULES_UI_ENABLED && <col style={{ width: 90 }} />}
-                  <col style={{ width: 140 }} />
-                  <col style={{ width: MODULES_UI_ENABLED ? 250 : 170 }} />
+                  <col style={{ width: 150 }} />
+                  <col style={{ width: MODULES_UI_ENABLED ? 250 : 200 }} />
                 </colgroup>
-                <thead><tr><th>Name</th><th>Stages</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Modules</th>}{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Tasks</th>}<th style={{ textAlign: 'right' }}>Projects using it</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th style={{ textAlign: 'right' }}>Stages</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Modules</th>}{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Tasks</th>}<th style={{ textAlign: 'right' }}>Projects using it</th><th /></tr></thead>
                 <tbody>
                   {MODULES_UI_ENABLED && projectTypesWithTemplates.isError && (
                     <tr><td colSpan={6} style={{ color: 'var(--clay)', textAlign: 'center', padding: 20 }}>Couldn't load Project Type templates — admin access is required for this tab.</td></tr>
@@ -689,19 +688,13 @@ export function MasterDataPage() {
                     return (
                       <tr key={t.id}>
                         <td>{t.name}</td>
-                        <td style={{ color: 'var(--slate)' }}>
-                          {stages.length > 0 ? (
-                            <>
-                              {stages.map((st) => st.name).join(' → ')}{' '}
-                              <span style={{ fontSize: 'var(--fs-xs)', whiteSpace: 'nowrap' }}>({stages.length})</span>
-                            </>
-                          ) : 'No stages yet'}
-                        </td>
+                        {/* Count only - the list itself is under the Stages button. */}
+                        <td className="num" style={{ textAlign: 'right' }}>{stages.length}</td>
                         {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{moduleCount}</td>}
                         {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{taskCount}</td>}
                         <td className="num" style={{ textAlign: 'right' }}>{projectCount}</td>
                         <td>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
+                          <div style={{ display: 'flex', gap: 6, justifyContent: MODULES_UI_ENABLED ? 'flex-end' : 'flex-start', alignItems: 'center', paddingLeft: MODULES_UI_ENABLED ? 0 : 16 }}>
                             <button className={`${controls.btn} ${controls.sm}`} onClick={() => handleManageStages(t)}>Stages</button>
                             {MODULES_UI_ENABLED && <button className={`${controls.btn} ${controls.sm}`} onClick={() => handleManageTemplates(t)}>Templates</button>}
                             <EditButton label={`Edit project type ${t.name}`} onClick={() => handleAddOrEditProjectType(t)} />
