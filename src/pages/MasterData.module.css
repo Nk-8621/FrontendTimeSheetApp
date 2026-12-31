@@ -202,9 +202,3 @@
 .nowrap {
   white-space: nowrap;
 }
-
-/* PROJECT STAGE (Dec 2026): Project Templates card - only as wide as its
-   columns (Name, Stages, Projects using it, buttons). */
-.compactCard {
-  max-width: 760px;
-}

@@ -51,9 +51,9 @@ const TABS: [Tab, string][] = [
 
 /** A tab's table content, wrapped in the wireframe's card + record-count
  * footer — the one shared shell every tab below renders into. */
-function RecordsCard({ count, children, tableClassName, cardClassName }: { count: number; children: ReactNode; tableClassName?: string; cardClassName?: string }) {
+function RecordsCard({ count, children, tableClassName }: { count: number; children: ReactNode; tableClassName?: string }) {
   return (
-    <div className={`${styles.card} ${cardClassName ?? ''}`}>
+    <div className={styles.card}>
       <div className={styles.tableScroll}>
         <table className={`${styles.plainTable} ${tableClassName ?? ''}`}>{children}</table>
       </div>
@@ -663,18 +663,18 @@ export function MasterDataPage() {
             {tab === 'ptype' && (
               // PROJECT STAGE (Dec 2026): each type's stages (HR's list). The old
               // module/task template counts and Templates button are hidden (modulesUi.ts).
-              // Compact card (only as wide as its columns) while the stage list
-              // itself sits under the Stages button.
-              <RecordsCard count={projectTypes.data?.length ?? 0} tableClassName={styles.typeTable} cardClassName={MODULES_UI_ENABLED ? undefined : styles.compactCard}>
+              // Full width like the other tabs; columns spread evenly (Name 40%,
+              // the counts centred). The stage list itself is under the Stages button.
+              <RecordsCard count={projectTypes.data?.length ?? 0} tableClassName={styles.typeTable}>
                 <colgroup>
-                  <col style={{ width: 260 }} />
-                  <col style={{ width: 100 }} />
-                  {MODULES_UI_ENABLED && <col style={{ width: 90 }} />}
-                  {MODULES_UI_ENABLED && <col style={{ width: 90 }} />}
-                  <col style={{ width: 150 }} />
-                  <col style={{ width: MODULES_UI_ENABLED ? 250 : 200 }} />
+                  <col style={{ width: MODULES_UI_ENABLED ? '30%' : '40%' }} />
+                  <col style={{ width: MODULES_UI_ENABLED ? '12%' : '20%' }} />
+                  {MODULES_UI_ENABLED && <col style={{ width: '12%' }} />}
+                  {MODULES_UI_ENABLED && <col style={{ width: '12%' }} />}
+                  <col style={{ width: MODULES_UI_ENABLED ? '14%' : '20%' }} />
+                  <col style={{ width: '20%' }} />
                 </colgroup>
-                <thead><tr><th>Name</th><th style={{ textAlign: 'right' }}>Stages</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Modules</th>}{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Tasks</th>}<th style={{ textAlign: 'right' }}>Projects using it</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th style={{ textAlign: 'center' }}>Stages</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'center' }}>Modules</th>}{MODULES_UI_ENABLED && <th style={{ textAlign: 'center' }}>Tasks</th>}<th style={{ textAlign: 'center' }}>Projects using it</th><th /></tr></thead>
                 <tbody>
                   {MODULES_UI_ENABLED && projectTypesWithTemplates.isError && (
                     <tr><td colSpan={6} style={{ color: 'var(--clay)', textAlign: 'center', padding: 20 }}>Couldn't load Project Type templates — admin access is required for this tab.</td></tr>
@@ -689,12 +689,12 @@ export function MasterDataPage() {
                       <tr key={t.id}>
                         <td>{t.name}</td>
                         {/* Count only - the list itself is under the Stages button. */}
-                        <td className="num" style={{ textAlign: 'right' }}>{stages.length}</td>
-                        {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{moduleCount}</td>}
-                        {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{taskCount}</td>}
-                        <td className="num" style={{ textAlign: 'right' }}>{projectCount}</td>
+                        <td className="num" style={{ textAlign: 'center' }}>{stages.length}</td>
+                        {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'center' }}>{moduleCount}</td>}
+                        {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'center' }}>{taskCount}</td>}
+                        <td className="num" style={{ textAlign: 'center' }}>{projectCount}</td>
                         <td>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: MODULES_UI_ENABLED ? 'flex-end' : 'flex-start', alignItems: 'center', paddingLeft: MODULES_UI_ENABLED ? 0 : 16 }}>
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
                             <button className={`${controls.btn} ${controls.sm}`} onClick={() => handleManageStages(t)}>Stages</button>
                             {MODULES_UI_ENABLED && <button className={`${controls.btn} ${controls.sm}`} onClick={() => handleManageTemplates(t)}>Templates</button>}
                             <EditButton label={`Edit project type ${t.name}`} onClick={() => handleAddOrEditProjectType(t)} />
