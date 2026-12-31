@@ -4,7 +4,7 @@ import { Banner } from '../components/timesheet/Banner';
 import { useUI } from '../components/ui/UIProvider';
 import {
   useDepartments, useAccounts, useProjects, useModules, useTasks, useHolidays, useProjectTypes, useProjectTypesWithTemplates,
-  useMasterDataMutations, useProjectResourceAllocations, useAllocatedEmployees,
+  useMasterDataMutations, useProjectResourceAllocations, useAllocatedEmployees, useProjectTypeStages,
 } from '../hooks/api/useMasterData';
 import {
   useAllEmployees, useSetPrimaryAccount,
@@ -12,7 +12,7 @@ import {
   useEmployeeProjectAllocations, useSetEmployeeProjectAllocations, useUpdateEmployee,
 } from '../hooks/api/useEmployees';
 import { ApiError } from '../api/httpClient';
-import type { AccountDto, DepartmentDto, EmployeeDto, ProjectDto, ProjectTypeDto, HolidayDto, EmployeeProjectAllocationInput } from '../api/types';
+import type { AccountDto, DepartmentDto, EmployeeDto, ProjectDto, ProjectTypeDto, ProjectTypeStageDto, HolidayDto, EmployeeProjectAllocationInput } from '../api/types';
 import { useSession } from '../session/SessionContext';
 import { StatusPill } from '../components/ui/StatusPill';
 import { ACTIVE_STATUS_LABELS, CLASSIFICATION_LABELS } from '../types/meridian';
@@ -25,6 +25,8 @@ import { HolidayDrawer } from '../components/masterdata/HolidayDrawer';
 import { EmployeeDrawer } from '../components/masterdata/EmployeeDrawer';
 import { ProjectTypeDrawer } from '../components/masterdata/ProjectTypeDrawer';
 import { ProjectTypeTemplateDrawer } from '../components/masterdata/ProjectTypeTemplateDrawer';
+import { ProjectTypeStagesDrawer } from '../components/masterdata/ProjectTypeStagesDrawer';
+import { MODULES_UI_ENABLED } from '../lib/modulesUi';
 import { EmployeeAllocationsDrawer } from '../components/masterdata/EmployeeAllocationsDrawer';
 import { EmployeeEditDrawer } from '../components/masterdata/EmployeeEditDrawer';
 import { EditButton } from '../components/ui/EditButton';
@@ -44,15 +46,16 @@ const TABS: [Tab, string][] = [
   ['proj', 'Project List'], ['modtask', 'Modules & Task Types'],
   ['res', 'Resources'], ['palloc', 'Resource Allocation'], ['hol', 'Holiday calendar'],
   ['woff', 'Custom WeekOffs'], // WEEK OFFS (Nov 2026)
-];
+// PROJECT STAGE (Dec 2026): Modules & Task Types tab hidden (see modulesUi.ts).
+].filter(([key]) => MODULES_UI_ENABLED || key !== 'modtask') as [Tab, string][];
 
 /** A tab's table content, wrapped in the wireframe's card + record-count
  * footer — the one shared shell every tab below renders into. */
-function RecordsCard({ count, children }: { count: number; children: ReactNode }) {
+function RecordsCard({ count, children, tableClassName }: { count: number; children: ReactNode; tableClassName?: string }) {
   return (
     <div className={styles.card}>
       <div className={styles.tableScroll}>
-        <table className={styles.plainTable}>{children}</table>
+        <table className={`${styles.plainTable} ${tableClassName ?? ''}`}>{children}</table>
       </div>
       <div className={styles.gridFoot}>
         <span>{count} record{count !== 1 ? 's' : ''}</span>
@@ -85,6 +88,8 @@ export function MasterDataPage() {
   // are meant to fail for them. Its own loading/error state is handled
   // locally inside the 'ptype' tab render instead.
   const projectTypesWithTemplates = useProjectTypesWithTemplates();
+  // PROJECT STAGE (Dec 2026): HR's stages per project type.
+  const projectTypeStages = useProjectTypeStages();
   const employees = useAllEmployees();
   const mutations = useMasterDataMutations();
   const createEmployee = useCreateEmployee();
@@ -107,7 +112,7 @@ export function MasterDataPage() {
     !searchText || values.some((v) => v?.toLowerCase().includes(searchText));
   const filteredAccounts = (accounts.data ?? []).filter((a) => matches(a.name, a.accountType, deptName(a.departmentId)));
   const filteredProjects = (projects.data ?? []).filter((p) =>
-    matches(p.code, p.name, accName(p.accountId), p.projectTypeName, p.projectLeadEmployeeName, p.projectManagerEmployeeName));
+    matches(p.code, p.name, accName(p.accountId), p.projectTypeName, p.projectStageName, p.projectLeadEmployeeName, p.projectManagerEmployeeName));
   // Always A-Z by name: the server sends employees in no fixed order, so the
   // list used to jump around after a save (e.g. editing someone's projects).
   const deactivatedCount = (employees.data ?? []).filter((e) => !e.isActive).length;
@@ -116,6 +121,18 @@ export function MasterDataPage() {
     .filter((e) => matches(e.fullName, e.employeeCode, e.designation, deptName(e.departmentId), e.managerName))
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
   const showSearch = tab === 'acc' || tab === 'proj' || tab === 'res';
+
+  // PROJECT STAGE (Dec 2026): each type's stages in order, and each stage's
+  // place in its list ("Stage 2 of 8") and description, by stage id.
+  const stagesByType = new Map<number, ProjectTypeStageDto[]>();
+  for (const s of projectTypeStages.data ?? []) {
+    stagesByType.set(s.projectTypeId, [...(stagesByType.get(s.projectTypeId) ?? []), s]);
+  }
+  const stageInfo = new Map<number, { position: number; count: number; description: string | null }>();
+  for (const list of stagesByType.values()) {
+    list.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      .forEach((s, i) => stageInfo.set(s.id, { position: i + 1, count: list.length, description: s.description }));
+  }
 
   function showError(err: unknown, fallback: string) {
     toast(err instanceof ApiError ? err.message : fallback, 'bad');
@@ -223,9 +240,7 @@ export function MasterDataPage() {
                 if (failed === 0) {
                   closeDrawer();
                   toast(
-                    rows.length > 1
-                      ? `${succeeded} projects created (one per department) — their module/task trees are now selectable on the grid`
-                      : 'Project created — its module/task tree is now selectable on the grid',
+                    rows.length > 1 ? `${succeeded} projects created (one per department)` : 'Project created',
                     'ok',
                   );
                 } else if (succeeded === 0) {
@@ -256,7 +271,7 @@ export function MasterDataPage() {
   function handleOpenGuidedProjectSetup() {
     openDrawer({
       title: 'Set up project',
-      subtitle: 'Customer, project details, modules and task types — all in one place',
+      subtitle: MODULES_UI_ENABLED ? 'Customer, project details, modules and task types — all in one place' : 'Customer and project details — all in one place',
       size: 'center',
       body: (
         <ProjectSetupFlow
@@ -302,6 +317,15 @@ export function MasterDataPage() {
     });
   }
 
+  /** PROJECT STAGE (Dec 2026): HR's stages for one project type. */
+  function handleManageStages(type: ProjectTypeDto) {
+    openDrawer({
+      title: `${type.name} — stages`,
+      size: 'center',
+      body: <ProjectTypeStagesDrawer projectTypeId={type.id} typeName={type.name} onClose={closeDrawer} />,
+    });
+  }
+
   function handleManageTemplates(type: ProjectTypeDto) {
     openDrawer({
       title: `${type.name} — modules & tasks`,
@@ -316,7 +340,7 @@ export function MasterDataPage() {
   async function handleDeleteProjectType(type: ProjectTypeDto) {
     const ok = await confirm({
       title: 'Delete Project Type',
-      message: `Delete the "${type.name}" Project Type? Its module/task templates go with it.`,
+      message: `Delete the "${type.name}" Project Type? Its stages and module/task templates go with it.`,
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -554,48 +578,78 @@ export function MasterDataPage() {
             )}
 
             {tab === 'proj' && (
-              <RecordsCard count={filteredProjects.length}>
-                <thead><tr><th>Project</th><th>Customer / Internal</th><th>Start – End</th><th>Project type</th><th>Default type</th><th>Bill type</th><th>Customer PO</th><th>Project lead</th><th>Project manager</th><th style={{ textAlign: 'right' }}>Modules</th><th>Status</th><th style={{ width: 150 }} /><th className={styles.editCol} /></tr></thead>
+              // PROJECT STAGE (Dec 2026): Project stage column added; Modules column
+              // and Sync modules hidden (modulesUi.ts). Fixed column widths so the
+              // columns line up and long names wrap inside their own column.
+              <RecordsCard count={filteredProjects.length} tableClassName={styles.projectTable}>
+                <colgroup>
+                  <col style={{ width: 165 }} />
+                  <col style={{ width: 110 }} />
+                  <col style={{ width: 190 }} />
+                  <col style={{ width: 120 }} />
+                  <col style={{ width: 140 }} />
+                  <col style={{ width: 90 }} />
+                  <col style={{ width: 120 }} />
+                  <col style={{ width: 90 }} />
+                  <col style={{ width: 115 }} />
+                  <col style={{ width: 115 }} />
+                  {MODULES_UI_ENABLED && <col style={{ width: 80 }} />}
+                  <col style={{ width: 100 }} />
+                  {MODULES_UI_ENABLED && <col style={{ width: 140 }} />}
+                  <col style={{ width: 44 }} />
+                </colgroup>
+                <thead><tr><th>Project</th><th>Customer / Internal</th><th>Start – End</th><th>Project type</th><th>Project stage</th><th>Default type</th><th>Bill type</th><th>Customer PO</th><th>Project lead</th><th>Project manager</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Modules</th>}<th>Status</th>{MODULES_UI_ENABLED && <th />}<th className={styles.editCol} /></tr></thead>
                 <tbody>
-                  {filteredProjects.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        {p.name}
-                        {/* Created by an employee via "+ Others" on Add Task Line - still
-                            under "Pending Classification" until an admin fixes it up. */}
-                        {p.needsReview && (
-                          <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--amber)', marginTop: 2 }} title="Created by an employee from Add Task Line — assign the real customer, code and billing type, then untick Needs review.">
-                            Needs review
-                          </div>
+                  {filteredProjects.map((p) => {
+                    const stage = p.projectStageId != null ? stageInfo.get(p.projectStageId) : undefined;
+                    return (
+                      <tr key={p.id}>
+                        <td>
+                          {p.name}
+                          {/* Created by an employee via "+ Others" on Add Task Line - still
+                              under "Pending Classification" until an admin fixes it up. */}
+                          {p.needsReview && (
+                            <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: 'var(--amber)', marginTop: 2 }} title="Created by an employee from Add Task Line — assign the real customer, code and billing type, then untick Needs review.">
+                              Needs review
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ color: 'var(--slate)' }}>{accName(p.accountId)}</td>
+                        <td className={styles.nowrap} style={{ color: 'var(--slate)' }}>
+                          {p.startDate ? `${projectDate(p.startDate)} – ${p.endDate ? projectDate(p.endDate) : 'No end'}` : 'Not set'}
+                        </td>
+                        <td style={{ color: 'var(--slate)' }}>{p.projectTypeName ?? '—'}</td>
+                        <td title={stage?.description ?? undefined}>
+                          {p.projectStageName ?? <span style={{ color: 'var(--slate)' }}>—</span>}
+                          {stage && (
+                            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--slate)', marginTop: 2 }}>Stage {stage.position} of {stage.count}</div>
+                          )}
+                        </td>
+                        <td>{CLASSIFICATION_LABELS[p.defaultBillable]}</td>
+                        <td style={{ color: 'var(--slate)' }}>{p.billingType ?? '—'}</td>
+                        <td style={{ color: 'var(--slate)' }}>{p.customerPO ?? '—'}</td>
+                        <td style={{ color: 'var(--slate)' }}>{p.projectLeadEmployeeName ?? '—'}</td>
+                        <td style={{ color: 'var(--slate)' }}>{p.projectManagerEmployeeName ?? '—'}</td>
+                        {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{modules.data?.filter((m) => m.projectId === p.id).length ?? 0}</td>}
+                        <td><StatusPill status={p.isActive ? 'Active' : 'Inactive'} labels={ACTIVE_STATUS_LABELS} /></td>
+                        {MODULES_UI_ENABLED && (
+                          <td>
+                            {p.projectTypeId != null && (
+                              <button
+                                className={`${controls.btn} ${controls.sm}`}
+                                disabled={mutations.syncProjectModuleTemplate.isPending}
+                                onClick={() => handleSyncProjectModules(p)}
+                                title={`Pull in any of ${p.projectTypeName ?? 'this project type'}'s Modules/Tasks this project is missing`}
+                              >
+                                Sync modules
+                              </button>
+                            )}
+                          </td>
                         )}
-                      </td>
-                      <td style={{ color: 'var(--slate)' }}>{accName(p.accountId)}</td>
-                      <td style={{ color: 'var(--slate)', whiteSpace: 'nowrap' }}>
-                        {p.startDate ? `${projectDate(p.startDate)} – ${p.endDate ? projectDate(p.endDate) : 'No end'}` : 'Not set'}
-                      </td>
-                      <td style={{ color: 'var(--slate)' }}>{p.projectTypeName ?? '—'}</td>
-                      <td>{CLASSIFICATION_LABELS[p.defaultBillable]}</td>
-                      <td style={{ color: 'var(--slate)' }}>{p.billingType ?? '—'}</td>
-                      <td style={{ color: 'var(--slate)' }}>{p.customerPO ?? '—'}</td>
-                      <td style={{ color: 'var(--slate)' }}>{p.projectLeadEmployeeName ?? '—'}</td>
-                      <td style={{ color: 'var(--slate)' }}>{p.projectManagerEmployeeName ?? '—'}</td>
-                      <td className="num" style={{ textAlign: 'right' }}>{modules.data?.filter((m) => m.projectId === p.id).length ?? 0}</td>
-                      <td><StatusPill status={p.isActive ? 'Active' : 'Inactive'} labels={ACTIVE_STATUS_LABELS} /></td>
-                      <td>
-                        {p.projectTypeId != null && (
-                          <button
-                            className={`${controls.btn} ${controls.sm}`}
-                            disabled={mutations.syncProjectModuleTemplate.isPending}
-                            onClick={() => handleSyncProjectModules(p)}
-                            title={`Pull in any of ${p.projectTypeName ?? 'this project type'}'s Modules/Tasks this project is missing`}
-                          >
-                            Sync modules
-                          </button>
-                        )}
-                      </td>
-                      <td className={styles.editCol}><EditButton label={`Edit project ${p.name}`} onClick={() => handleAddOrEditProject(p)} /></td>
-                    </tr>
-                  ))}
+                        <td className={styles.editCol}><EditButton label={`Edit project ${p.name}`} onClick={() => handleAddOrEditProject(p)} /></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </RecordsCard>
             )}
@@ -610,27 +664,49 @@ export function MasterDataPage() {
             )}
 
             {tab === 'ptype' && (
-              <RecordsCard count={projectTypes.data?.length ?? 0}>
-                <thead><tr><th>Name</th><th style={{ textAlign: 'right' }}>Modules</th><th style={{ textAlign: 'right' }}>Tasks</th><th style={{ textAlign: 'right' }}>Projects using it</th><th style={{ width: 170 }} /></tr></thead>
+              // PROJECT STAGE (Dec 2026): each type's stages (HR's list). The old
+              // module/task template counts and Templates button are hidden (modulesUi.ts).
+              <RecordsCard count={projectTypes.data?.length ?? 0} tableClassName={styles.typeTable}>
+                <colgroup>
+                  <col style={{ width: 200 }} />
+                  <col />
+                  {MODULES_UI_ENABLED && <col style={{ width: 90 }} />}
+                  {MODULES_UI_ENABLED && <col style={{ width: 90 }} />}
+                  <col style={{ width: 140 }} />
+                  <col style={{ width: MODULES_UI_ENABLED ? 250 : 170 }} />
+                </colgroup>
+                <thead><tr><th>Name</th><th>Stages</th>{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Modules</th>}{MODULES_UI_ENABLED && <th style={{ textAlign: 'right' }}>Tasks</th>}<th style={{ textAlign: 'right' }}>Projects using it</th><th /></tr></thead>
                 <tbody>
-                  {projectTypesWithTemplates.isError && (
-                    <tr><td colSpan={5} style={{ color: 'var(--clay)', textAlign: 'center', padding: 20 }}>Couldn't load Project Type templates — admin access is required for this tab.</td></tr>
+                  {MODULES_UI_ENABLED && projectTypesWithTemplates.isError && (
+                    <tr><td colSpan={6} style={{ color: 'var(--clay)', textAlign: 'center', padding: 20 }}>Couldn't load Project Type templates — admin access is required for this tab.</td></tr>
                   )}
                   {projectTypes.data?.map((t) => {
                     const full = projectTypesWithTemplates.data?.find((x) => x.id === t.id);
                     const moduleCount = full?.modules.length ?? 0;
                     const taskCount = full?.modules.reduce((sum, m) => sum + m.tasks.length, 0) ?? 0;
                     const projectCount = projects.data?.filter((p) => p.projectTypeId === t.id).length ?? 0;
+                    const stages = stagesByType.get(t.id) ?? [];
                     return (
                       <tr key={t.id}>
                         <td>{t.name}</td>
-                        <td className="num" style={{ textAlign: 'right' }}>{moduleCount}</td>
-                        <td className="num" style={{ textAlign: 'right' }}>{taskCount}</td>
+                        <td style={{ color: 'var(--slate)' }}>
+                          {stages.length > 0 ? (
+                            <>
+                              {stages.map((st) => st.name).join(' → ')}{' '}
+                              <span style={{ fontSize: 'var(--fs-xs)', whiteSpace: 'nowrap' }}>({stages.length})</span>
+                            </>
+                          ) : 'No stages yet'}
+                        </td>
+                        {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{moduleCount}</td>}
+                        {MODULES_UI_ENABLED && <td className="num" style={{ textAlign: 'right' }}>{taskCount}</td>}
                         <td className="num" style={{ textAlign: 'right' }}>{projectCount}</td>
-                        <td style={{ width: 170, textAlign: 'right', display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                          <button className={`${controls.btn} ${controls.sm}`} onClick={() => handleManageTemplates(t)}>Templates</button>
-                          <EditButton label={`Edit project type ${t.name}`} onClick={() => handleAddOrEditProjectType(t)} />
-                          <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clay)' }} onClick={() => handleDeleteProjectType(t)} title="Delete project type" aria-label={`Delete project type ${t.name}`}>✕</button>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
+                            <button className={`${controls.btn} ${controls.sm}`} onClick={() => handleManageStages(t)}>Stages</button>
+                            {MODULES_UI_ENABLED && <button className={`${controls.btn} ${controls.sm}`} onClick={() => handleManageTemplates(t)}>Templates</button>}
+                            <EditButton label={`Edit project type ${t.name}`} onClick={() => handleAddOrEditProjectType(t)} />
+                            <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clay)' }} onClick={() => handleDeleteProjectType(t)} title="Delete project type" aria-label={`Delete project type ${t.name}`}>✕</button>
+                          </div>
                         </td>
                       </tr>
                     );

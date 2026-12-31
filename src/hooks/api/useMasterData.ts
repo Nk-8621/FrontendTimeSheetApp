@@ -7,6 +7,7 @@ import type {
   CreateProjectTypeRequest, UpdateProjectTypeRequest, DeleteProjectTypeRequest,
   CreateProjectTypeModuleTemplateRequest, UpdateProjectTypeModuleTemplateRequest,
   CreateProjectTypeTaskTemplateRequest, UpdateProjectTypeTaskTemplateRequest,
+  CreateProjectTypeStageRequest, UpdateProjectTypeStageRequest,
   QuickAddProjectRequest, QuickAddModuleRequest, QuickAddTaskRequest,
 } from '../../api/types';
 
@@ -101,6 +102,16 @@ export function useAllocatedEmployees(projectId: number | undefined) {
 
 /** All Master Data admin mutations, bundled together — each invalidates
  * exactly the query keys it can affect. */
+/** PROJECT STAGE (Dec 2026): every project type's stages (HR's list), in
+ * order. Under the 'project-types' key so type changes refresh it too. */
+export function useProjectTypeStages() {
+  return useQuery({
+    queryKey: ['project-types', 'stages'],
+    queryFn: masterDataApi.getProjectTypeStages,
+    staleTime: STALE_TIME_MS,
+  });
+}
+
 export function useMasterDataMutations() {
   const queryClient = useQueryClient();
   const invalidate = (...keys: string[]) => keys.forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
@@ -235,6 +246,21 @@ export function useMasterDataMutations() {
     onSuccess: () => invalidate('project-types'),
   });
 
+  // PROJECT STAGE (Dec 2026)
+  const createProjectTypeStage = useMutation({
+    mutationFn: (body: CreateProjectTypeStageRequest) => masterDataApi.createProjectTypeStage(body),
+    onSuccess: () => invalidate('project-types'),
+  });
+  const updateProjectTypeStage = useMutation({
+    mutationFn: ({ id, body }: { id: number; body: UpdateProjectTypeStageRequest }) => masterDataApi.updateProjectTypeStage(id, body),
+    // A renamed stage shows on the Project List too.
+    onSuccess: () => invalidate('project-types', 'projects'),
+  });
+  const deleteProjectTypeStage = useMutation({
+    mutationFn: (id: number) => masterDataApi.deleteProjectTypeStage(id),
+    onSuccess: () => invalidate('project-types'),
+  });
+
   return {
     createDepartment, updateDepartment, deleteDepartment,
     createAccount, updateAccount, deleteAccount,
@@ -246,6 +272,7 @@ export function useMasterDataMutations() {
     createProjectType, updateProjectType, deleteProjectType,
     createModuleTemplate, updateModuleTemplate, deleteModuleTemplate,
     createTaskTemplate, updateTaskTemplate, deleteTaskTemplate,
+    createProjectTypeStage, updateProjectTypeStage, deleteProjectTypeStage,
   };
 }
 

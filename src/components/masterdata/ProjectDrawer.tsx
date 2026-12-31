@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DatePicker } from '../ui/DatePicker';
+import { useProjectTypeStages } from '../../hooks/api/useMasterData';
 import type { AccountDto, DepartmentDto, EmployeeDto, ProjectDto, ProjectTypeDto, TimeEntryClassification } from '../../api/types';
 import controls from '../../styles/controls.module.css';
 import styles from '../timesheet/EntryDrawer.module.css';
@@ -35,6 +36,9 @@ interface ProjectRow {
   startDate?: string | null;
   endDate?: string | null;
   clearEndDate?: boolean;
+  /** PROJECT STAGE (Dec 2026): optional, one of the project type's stages. */
+  projectStageId?: number | null;
+  clearProjectStage?: boolean;
 }
 
 interface ProjectDrawerProps {
@@ -93,10 +97,20 @@ export function ProjectDrawer({ existing, departments, accounts, projectTypes, e
   const [deliveryHeadEmployeeId, setDeliveryHeadEmployeeId] = useState<number | ''>(existing?.deliveryHeadEmployeeId ?? '');
   const [startDate, setStartDate] = useState(existing?.startDate ?? '');
   const [endDate, setEndDate] = useState(existing?.endDate ?? '');
+  const [projectStageId, setProjectStageId] = useState<number | ''>(existing?.projectStageId ?? '');
   const [error, setError] = useState('');
 
   const accountsForDept = departmentId !== '' ? accounts.filter((a) => a.departmentId === departmentId) : [];
   const canSetProjectType = !existing || existing.projectTypeId == null;
+
+  // PROJECT STAGE (Dec 2026): the stage list comes from the project's type -
+  // the one picked above, or the one it already has (locked once set).
+  const allStages = useProjectTypeStages();
+  const effectiveTypeId = canSetProjectType ? (projectTypeId === '' ? null : projectTypeId) : existing?.projectTypeId ?? null;
+  const stagesForType = effectiveTypeId == null ? [] : (allStages.data ?? [])
+    .filter((s) => s.projectTypeId === effectiveTypeId)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+  const selectedStage = projectStageId === '' ? undefined : stagesForType.find((s) => s.id === projectStageId);
 
   // Lead / Manager / Delivery Head pickers offer active employees only - plus
   // whoever an existing project already points at, so editing a project whose
@@ -209,6 +223,12 @@ export function ProjectDrawer({ existing, departments, accounts, projectTypes, e
       endDate: endDate || null,
       // Editing: an emptied end date means "no end date".
       clearEndDate: existing ? !endDate && existing.endDate !== null : undefined,
+      // PROJECT STAGE (Dec 2026): editing sends the stage only when it changed;
+      // "Not set" on a project that had one clears it.
+      projectStageId: existing
+        ? (projectStageId !== '' && projectStageId !== existing.projectStageId ? projectStageId : undefined)
+        : (selectedStage ? selectedStage.id : null),
+      clearProjectStage: existing ? projectStageId === '' && existing.projectStageId != null : undefined,
     };
     const baseCode = code.trim().toUpperCase();
 
@@ -384,14 +404,21 @@ export function ProjectDrawer({ existing, departments, accounts, projectTypes, e
       {canSetProjectType ? (
         <div className={controls.field}>
           <label>Project Type</label>
-          <select className={controls.select} value={projectTypeId} onChange={(e) => setProjectTypeId(e.target.value ? Number(e.target.value) : '')}>
-            <option value="">No type — empty project, add modules manually</option>
+          <select
+            className={controls.select}
+            value={projectTypeId}
+            onChange={(e) => {
+              setProjectTypeId(e.target.value ? Number(e.target.value) : '');
+              setProjectStageId(''); // stages belong to the type
+            }}
+          >
+            <option value="">No type</option>
             {projectTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
           <div className={controls.hint}>
             {existing
-              ? "This project has no project type yet. Setting one here also adds that type's template Modules/Tasks that this project doesn't already have (nothing existing is renamed or removed). Can't be changed again once saved."
-              : "Auto-generates the full Module/Task tree from that type's template, so the project is usable immediately. Can't be changed once the project is created. Manage the templates themselves on the Project Types tab."}
+              ? "This project has no project type yet. Can't be changed again once saved."
+              : "The project's methodology - its stages come from this type. Can't be changed once the project is created."}
           </div>
         </div>
       ) : (
@@ -401,6 +428,33 @@ export function ProjectDrawer({ existing, departments, accounts, projectTypes, e
           <div className={controls.hint}>Set once — can't be changed.</div>
         </div>
       )}
+
+      {/* PROJECT STAGE (Dec 2026): optional, set by admin. */}
+      <div className={controls.field}>
+        <label htmlFor="project-stage">Project stage</label>
+        <select
+          id="project-stage"
+          className={controls.select}
+          value={projectStageId}
+          disabled={stagesForType.length === 0}
+          onChange={(e) => setProjectStageId(e.target.value ? Number(e.target.value) : '')}
+        >
+          {effectiveTypeId == null ? (
+            <option value="">Pick a project type first</option>
+          ) : stagesForType.length === 0 ? (
+            <option value="">{allStages.isLoading ? 'Loading stages…' : 'No stages set for this type'}</option>
+          ) : (
+            <>
+              <option value="">Not set</option>
+              {stagesForType.map((s, i) => <option key={s.id} value={s.id}>{i + 1}. {s.name}</option>)}
+            </>
+          )}
+        </select>
+        <div className={controls.hint}>
+          {selectedStage?.description
+            ?? 'Optional - where the project is now. Stages are set per project type on the Project Templates tab.'}
+        </div>
+      </div>
 
       {existing ? (
         <>

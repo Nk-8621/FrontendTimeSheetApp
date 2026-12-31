@@ -4,8 +4,9 @@ import type { TimeEntryClassification } from '../../api/types';
 import { ApiError } from '../../api/httpClient';
 import { useUI } from '../ui/UIProvider';
 import {
-  useDepartments, useAccounts, useProjectTypes, useModules, useTasks, useMasterDataMutations,
+  useDepartments, useAccounts, useProjectTypes, useModules, useTasks, useMasterDataMutations, useProjectTypeStages,
 } from '../../hooks/api/useMasterData';
+import { MODULES_UI_ENABLED } from '../../lib/modulesUi';
 import { useAllEmployees } from '../../hooks/api/useEmployees';
 import { ModuleTaskTree } from './ModuleTaskTree';
 import controls from '../../styles/controls.module.css';
@@ -44,6 +45,9 @@ interface ProjectSetupFlowProps {
  * at the moment this panel was opened wouldn't pick up a module/task this
  * same panel just created (see the same reasoning in
  * ProjectTypeTemplateDrawer). */
+// PROJECT STAGE (Dec 2026): the Modules & Task Types step is hidden while
+// MODULES_UI_ENABLED is false (Customer → Project → Review), and Project
+// details has an optional Project stage.
 export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetupFlowProps) {
   const { toast } = useUI();
   const departments = useDepartments();
@@ -88,6 +92,7 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
   const [deliveryHeadEmployeeId, setDeliveryHeadEmployeeId] = useState<number | ''>('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [projectStageId, setProjectStageId] = useState<number | ''>(''); // PROJECT STAGE (Dec 2026)
   const [projectError, setProjectError] = useState('');
   const [projectSaving, setProjectSaving] = useState(false);
 
@@ -105,6 +110,12 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
   const projectTasks = tasks.data?.filter((t) => projectModuleIds.has(t.moduleId)) ?? [];
   const moduleNameSuggestions = Array.from(new Set((modules.data ?? []).map((m) => m.name))).sort((a, b) => a.localeCompare(b));
   const taskNameSuggestions = Array.from(new Set((tasks.data ?? []).map((t) => t.name))).sort((a, b) => a.localeCompare(b));
+  // PROJECT STAGE (Dec 2026): stages of the picked project type, in order.
+  const allStages = useProjectTypeStages();
+  const stagesForType = projectTypeId === '' ? [] : (allStages.data ?? [])
+    .filter((s) => s.projectTypeId === projectTypeId)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+  const selectedStage = projectStageId === '' ? undefined : stagesForType.find((s) => s.id === projectStageId);
 
   async function handleCreateAccount() {
     const trimmed = accountName.trim();
@@ -187,17 +198,22 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
           accountId,
           code: code.trim().toUpperCase(),
           projectTypeId: projectTypeId === '' ? null : projectTypeId,
+          projectStageId: selectedStage ? selectedStage.id : null,
         });
         setProjectId(created.id);
         setSavedAccountId(accountId);
       } else {
         await mutations.updateProject.mutateAsync({
           id: projectId,
-          body: { ...shared, code: code.trim().toUpperCase(), clearEndDate: !endDate },
+          body: {
+            ...shared, code: code.trim().toUpperCase(), clearEndDate: !endDate,
+            projectStageId: selectedStage ? selectedStage.id : undefined,
+            clearProjectStage: !selectedStage,
+          },
         });
       }
       setProjectDone(true);
-      setSection('modules');
+      setSection(MODULES_UI_ENABLED ? 'modules' : 'review');
     } catch (err) {
       setProjectError(err instanceof ApiError ? err.message : 'Could not save this project — a duplicate project code is the most common cause.');
     } finally {
@@ -381,15 +397,47 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
         {projectId === '' && (
           <div className={controls.field}>
             <label>Project Type</label>
-            <select className={controls.select} value={projectTypeId} onChange={(e) => setProjectTypeId(e.target.value ? Number(e.target.value) : '')}>
-              <option value="">No type — I'll add modules myself next</option>
+            <select
+              className={controls.select}
+              value={projectTypeId}
+              onChange={(e) => {
+                setProjectTypeId(e.target.value ? Number(e.target.value) : '');
+                setProjectStageId(''); // stages belong to the type
+              }}
+            >
+              <option value="">No type</option>
               {(projectTypes.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             <div className={controls.hint}>
-              Auto-generates the starting Module/Task tree from that type's template — you can still add more in the next step. Can't be changed once created.
+              The project's methodology - its stages come from this type. Can't be changed once created.
             </div>
           </div>
         )}
+        {/* PROJECT STAGE (Dec 2026): optional, set by admin. */}
+        <div className={controls.field}>
+          <label htmlFor="setup-project-stage">Project stage</label>
+          <select
+            id="setup-project-stage"
+            className={controls.select}
+            value={projectStageId}
+            disabled={stagesForType.length === 0}
+            onChange={(e) => setProjectStageId(e.target.value ? Number(e.target.value) : '')}
+          >
+            {projectTypeId === '' ? (
+              <option value="">Pick a project type first</option>
+            ) : stagesForType.length === 0 ? (
+              <option value="">{allStages.isLoading ? 'Loading stages…' : 'No stages set for this type'}</option>
+            ) : (
+              <>
+                <option value="">Not set</option>
+                {stagesForType.map((s, i) => <option key={s.id} value={s.id}>{i + 1}. {s.name}</option>)}
+              </>
+            )}
+          </select>
+          <div className={controls.hint}>
+            {selectedStage?.description ?? 'Optional - where the project is now. Stages are set per project type on the Project Templates tab.'}
+          </div>
+        </div>
 
         {projectError && <div className={drawerStyles.errMsg}>{projectError}</div>}
         <div className={drawerStyles.footer} style={{ paddingLeft: 0, paddingRight: 0 }}>
@@ -399,6 +447,7 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
         </div>
       </Section>
 
+      {MODULES_UI_ENABLED && (
       <Section
         index={3}
         title="Modules & Task Types"
@@ -424,9 +473,10 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
           </>
         )}
       </Section>
+      )}
 
       <Section
-        index={4}
+        index={MODULES_UI_ENABLED ? 4 : 3}
         title="Review & Finish"
         active={section === 'review'}
         locked={!projectDone}
@@ -435,7 +485,9 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
         <div className={flowStyles.reviewTree}>
           <div><b>Customer:</b> {customerSummary() || '—'}</div>
           <div><b>Project:</b> {projectSummary() || '—'}</div>
-          {projectModules.length === 0 && <div className={controls.hint} style={{ marginTop: 6 }}>No modules added yet — go back to the previous section to add some.</div>}
+          <div><b>Project stage:</b> {selectedStage?.name ?? 'Not set'}</div>
+          {MODULES_UI_ENABLED && projectModules.length === 0 && <div className={controls.hint} style={{ marginTop: 6 }}>No modules added yet — go back to the previous section to add some.</div>}
+          {MODULES_UI_ENABLED && (
           <ul style={{ marginTop: 6 }}>
             {projectModules.map((m) => (
               <li key={m.id}>
@@ -446,9 +498,12 @@ export function ProjectSetupFlow({ onDone, onSwitchToClassicForm }: ProjectSetup
               </li>
             ))}
           </ul>
+          )}
         </div>
         <div className={controls.hint} style={{ marginBottom: 10 }}>
-          Everything above is already saved as you went — Finish just closes this panel. Come back to this project any time from the Projects tab to keep adding modules and tasks.
+          {MODULES_UI_ENABLED
+            ? 'Everything above is already saved as you went — Finish just closes this panel. Come back to this project any time from the Projects tab to keep adding modules and tasks.'
+            : 'Everything above is already saved as you went — Finish just closes this panel. You can change the project any time from the Project List tab.'}
         </div>
         <div className={drawerStyles.footer} style={{ paddingLeft: 0, paddingRight: 0 }}>
           <button

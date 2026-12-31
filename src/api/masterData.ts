@@ -10,6 +10,7 @@ import type {
   CreateProjectTypeRequest, UpdateProjectTypeRequest, DeleteProjectTypeRequest,
   ProjectTypeModuleTemplateDto, CreateProjectTypeModuleTemplateRequest, UpdateProjectTypeModuleTemplateRequest,
   ProjectTypeTaskTemplateDto, CreateProjectTypeTaskTemplateRequest, UpdateProjectTypeTaskTemplateRequest,
+  ProjectTypeStageDto, CreateProjectTypeStageRequest, UpdateProjectTypeStageRequest,
   QuickAddProjectRequest, QuickAddModuleRequest, QuickAddTaskRequest,
   ProjectResourceAllocationDto, AllocatedEmployeeDto,
   MasterDataUsageDto,
@@ -90,6 +91,14 @@ export const masterDataApi = {
   updateTaskTemplate: (id: number, body: UpdateProjectTypeTaskTemplateRequest) =>
     http.put<ProjectTypeTaskTemplateDto>(`/api/masterdata/project-types/task-templates/${id}`, body),
   deleteTaskTemplate: (id: number) => http.delete<void>(`/api/masterdata/project-types/task-templates/${id}`),
+
+  // ---- PROJECT STAGE (Dec 2026): HR's stages per project type ----
+  getProjectTypeStages: () => http.get<ProjectTypeStageDto[]>('/api/masterdata/project-types/stages'),
+  createProjectTypeStage: (body: CreateProjectTypeStageRequest) =>
+    http.post<ProjectTypeStageDto>('/api/masterdata/project-types/stages', body),
+  updateProjectTypeStage: (id: number, body: UpdateProjectTypeStageRequest) =>
+    http.put<ProjectTypeStageDto>(`/api/masterdata/project-types/stages/${id}`, body),
+  deleteProjectTypeStage: (id: number) => http.delete<void>(`/api/masterdata/project-types/stages/${id}`),
 
   // ---- "Others" quick-add (Add Task Line — any authenticated employee) ----
   // NOTE: these paths match the actual backend controller

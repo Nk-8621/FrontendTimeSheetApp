@@ -54,6 +54,10 @@ export interface ProjectDto {
    * endDate null = no end date yet. Older projects may have no start date. */
   startDate: string | null;
   endDate: string | null;
+  /** PROJECT STAGE (Dec 2026): the project's current stage, set by admin -
+   * one of its project type's stages. Null = not set. */
+  projectStageId?: number | null;
+  projectStageName?: string | null;
 }
 
 export interface ModuleDto {
@@ -133,6 +137,28 @@ export interface UpdateProjectTypeTaskTemplateRequest {
   sortOrder?: number;
 }
 
+/** PROJECT STAGE (Dec 2026): one of HR's stages for a project type. */
+export interface ProjectTypeStageDto {
+  id: number;
+  projectTypeId: number;
+  name: string;
+  description: string | null;
+  sortOrder: number;
+}
+/** sortOrder left out = added at the end of that type's list. */
+export interface CreateProjectTypeStageRequest {
+  projectTypeId: number;
+  name: string;
+  description?: string | null;
+  sortOrder?: number;
+}
+/** Left out = unchanged. description "" = clear it. */
+export interface UpdateProjectTypeStageRequest {
+  name?: string;
+  description?: string;
+  sortOrder?: number;
+}
+
 // ---- Admin-only create/update requests (Master Data screen) ----
 
 /** Create and edit both send every field. parentDepartmentId null = top-level. */
@@ -159,9 +185,8 @@ export interface CreateProjectRequest {
   code: string;
   name: string;
   defaultBillable: TimeEntryClassification;
-  /** If supplied, auto-creates the project's starter Modules/Tasks from that
-   * Project Type's Level-1/Level-2 template. Pass null to create an empty
-   * project with no modules yet. */
+  /** PROJECT STAGE (Dec 2026): no longer creates Modules/Tasks from the
+   * type's template. */
   projectTypeId?: number | null;
   projectTech?: string | null;
   billingType?: string | null;
@@ -173,6 +198,8 @@ export interface CreateProjectRequest {
   /** Required for a new project. */
   startDate?: string | null;
   endDate?: string | null;
+  /** Optional - must be one of the project type's stages. */
+  projectStageId?: number | null;
 }
 /** projectTypeId is retroactive-classification-only — the backend applies
  * it ONLY when the project currently has no projectTypeId (one created
@@ -198,6 +225,10 @@ export interface UpdateProjectRequest {
   endDate?: string | null;
   /** True = remove the end date (project has no end date). */
   clearEndDate?: boolean;
+  /** Left out = unchanged. */
+  projectStageId?: number | null;
+  /** True = remove the project's stage. */
+  clearProjectStage?: boolean;
 }
 
 export interface CreateModuleRequest {

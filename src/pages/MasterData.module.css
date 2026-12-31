@@ -181,3 +181,24 @@
   box-shadow: 0 1px 3px rgba(20, 40, 60, 0.12);
 }
 .clientTag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--violetTint); border: 1px solid var(--violetLine); color: var(--violet); font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap; cursor: help; }
+
+/* PROJECT STAGE (Dec 2026): Project List and Project Templates use fixed
+   column widths (set by each table's <colgroup>) so the columns line up and
+   long text wraps inside its own column. A wider screen spreads the extra
+   space across the columns; a narrow one scrolls sideways. */
+.projectTable,
+.typeTable {
+  table-layout: fixed;
+}
+.projectTable th,
+.projectTable td {
+  padding-left: 12px;
+  padding-right: 12px;
+  overflow-wrap: break-word;
+}
+.typeTable td {
+  overflow-wrap: break-word;
+}
+.nowrap {
+  white-space: nowrap;
+}
