@@ -10,6 +10,21 @@
   flex-direction: column;
   gap: 4px;
 }
+/* REPORTS FILTER LAYOUT (Dec 2026): row under the filters - "Showing only"
+   left, Download Report right. */
+.filterActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0 14px;
+}
+/* REPORTS FILTER LAYOUT (Dec 2026): a long name is cut short instead of
+   widening its box (each box has a fixed width). */
+.filters .f select {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
 .filters label {
   font-size: var(--fs-sm);
   font-weight: 500;

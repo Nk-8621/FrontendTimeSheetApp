@@ -46,7 +46,8 @@ export function ReportExtraFilters({ value, onChange }: ReportExtraFiltersProps)
 
   return (
     <>
-      <div className={styles.f}>
+      {/* REPORTS FILTER LAYOUT (Dec 2026): fixed widths - see ReportsPage. */}
+      <div className={styles.f} style={{ width: 200 }}>
         <label htmlFor="repClient">Client</label>
         <select id="repClient" className={controls.select} value={value.accountId}
           onChange={(e) => {
@@ -59,7 +60,7 @@ export function ReportExtraFilters({ value, onChange }: ReportExtraFiltersProps)
           {clientOptions.map((a) => <option key={a.id} value={a.id}>{a.name}{a.accountType === 'Internal' ? ' (Internal)' : ''}</option>)}
         </select>
       </div>
-      <div className={styles.f}>
+      <div className={styles.f} style={{ width: 240 }}>
         <label htmlFor="repProject">Project</label>
         <select id="repProject" className={controls.select} value={value.projectId}
           onChange={(e) => {
@@ -73,10 +74,10 @@ export function ReportExtraFilters({ value, onChange }: ReportExtraFiltersProps)
           ))}
         </select>
       </div>
-      <div className={styles.f}>
+      <div className={styles.f} style={{ width: 240 }}>
         <label htmlFor="repEmployee">Employee</label>
         <div style={{ display: 'flex', gap: 4 }}>
-          <input id="repEmployee" className={controls.textInput} type="text" list="repEmployeeOptions" style={{ minWidth: 220 }}
+          <input id="repEmployee" className={controls.textInput} type="text" list="repEmployeeOptions" style={{ flex: 1, minWidth: 0 }}
             placeholder="All employees - type name or code" value={employeeText} onChange={(e) => pickEmployee(e.target.value)} />
           {employeeText && (
             <button type="button" className={controls.btn} aria-label="Clear employee" onClick={() => pickEmployee('')}>✕</button>

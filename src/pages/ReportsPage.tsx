@@ -161,23 +161,25 @@ export function ReportsPage() {
     <>
       <PageHeader title="Reports" subtitle="Actual hours by department, customer and project for the chosen dates." />
       <div className="page-content">
+        {/* REPORTS FILTER LAYOUT (Dec 2026): fixed widths, so the filters stay in
+            one row and don't jump when a long client/project name is picked. */}
         <div className={styles.filters}>
-          <div className={styles.f}>
+          <div className={styles.f} style={{ width: 170 }}>
             <label>Department</label>
             <select className={controls.select} value={departmentId} onChange={(e) => setDepartmentId(e.target.value ? Number(e.target.value) : '')}>
               <option value="">All departments</option>
               {departments.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
           </div>
-          <div className={styles.f}>
+          <div className={styles.f} style={{ width: 190 }}>
             <label htmlFor="repFrom">From date</label>
             <DatePicker rangeStart={fromDate || undefined} rangeEnd={toDate || undefined} id="repFrom" value={fromDate} max={toDate || undefined} onChange={(e) => setFromDate(e.target.value)} />
           </div>
-          <div className={styles.f}>
+          <div className={styles.f} style={{ width: 190 }}>
             <label htmlFor="repTo">To date</label>
             <DatePicker rangeStart={fromDate || undefined} rangeEnd={toDate || undefined} id="repTo" value={toDate} min={fromDate || undefined} onChange={(e) => setToDate(e.target.value)} />
           </div>
-          <div className={styles.f}>
+          <div className={styles.f} style={{ width: 150 }}>
             <label>Approval status</label>
             <select className={controls.select} value={approvalStatus} onChange={(e) => setApprovalStatus(e.target.value as ReportApprovalStatus)}>
               <option value="all">All Timesheets</option>
@@ -187,20 +189,23 @@ export function ReportsPage() {
           </div>
           {/* REPORT CLIENT / PROJECT / EMPLOYEE FILTER (Dec 2026) - admins for now */}
           {showExtraFilters && <ReportExtraFilters key={extraKey} value={extra} onChange={setExtra} />}
-          <div style={{ flex: 1 }} />
-          <button className={controls.btn} onClick={handleDownload} disabled={datesInvalid || !data || data.actualHours === 0 || isDownloading}>
+        </div>
+
+        {/* REPORTS FILTER LAYOUT (Dec 2026): under the filter row - "Showing
+            only" on the left, Download Report always on the right. */}
+        <div className={styles.filterActions}>
+          {showExtraFilters && extraNames.length > 0 && (
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--slate)' }}>
+              Showing only: <b style={{ color: 'var(--ink)' }}>{extraNames.join(' · ')}</b>
+              {' · '}
+              <button type="button" onClick={() => { setExtra({ accountId: '', projectId: '', employeeCode: '' }); setExtraKey((k) => k + 1); }}
+                style={{ background: 'none', border: 0, padding: 0, color: 'var(--link)', cursor: 'pointer', font: 'inherit' }}>Clear filters</button>
+            </div>
+          )}
+          <button className={controls.btn} style={{ marginLeft: 'auto' }} onClick={handleDownload} disabled={datesInvalid || !data || data.actualHours === 0 || isDownloading}>
             {isDownloading ? 'Downloading…' : 'Download Report'}
           </button>
         </div>
-
-        {showExtraFilters && extraNames.length > 0 && (
-          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--slate)', margin: '-6px 0 12px' }}>
-            Showing only: <b style={{ color: 'var(--ink)' }}>{extraNames.join(' · ')}</b>
-            {' · '}
-            <button type="button" onClick={() => { setExtra({ accountId: '', projectId: '', employeeCode: '' }); setExtraKey((k) => k + 1); }}
-              style={{ background: 'none', border: 0, padding: 0, color: 'var(--link)', cursor: 'pointer', font: 'inherit' }}>Clear filters</button>
-          </div>
-        )}
         {datesInvalid && <Banner kind="warn">The To date can't be before the From date.</Banner>}
         {isError && <Banner kind="reject">Couldn't load the report — check that the backend API is reachable.</Banner>}
 
